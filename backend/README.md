@@ -18,3 +18,11 @@ backend/src/main/java/com/platform/
 ├── testrun/         # Quản lý Test Suite, Test Run lifecycle & RabbitMQ Producer
 └── report/          # Analytics, Báo cáo & Thống kê
 ```
+
+## Sử dụng các service của Người 1
+
+1. `OpenApiImportService.importSpec(projectId, filename, rawContent)` kiểm tra đặc tả OpenAPI 3.0/3.1 và lưu file gốc cùng danh sách operation. `projectId` phải thuộc một project đã có trong PostgreSQL.
+2. `TestGeneratorService.generateValid(operationId, suiteId, orderIndex)` sinh một ca hợp lệ. `generateCases(operationId, suiteId, firstOrderIndex)` sinh cả ca hợp lệ, ca biên và ca lỗi cho một operation. Cả hai dùng UUID của bản ghi `ApiOperation`. `suiteId` có thể bỏ trống.
+3. `TestCaseChainService.configure(steps, firstOrderIndex)` lưu thứ tự và quy tắc trích xuất. Ví dụ, bước tạo user đặt biến `userId` từ JSONPath `$.id`. Bước đọc user gắn biến đó vào `/pathParams/id` trong request template.
+
+Generator tạo request body JSON và xuất assertion schema Draft 7. Khi không thể sinh payload hợp lệ hoặc chuyển schema sang dialect Worker hỗ trợ, service báo lỗi trước khi lưu. Kiểm tra các service bằng `mvn -pl backend test` từ thư mục gốc.

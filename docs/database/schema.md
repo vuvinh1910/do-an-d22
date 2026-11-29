@@ -99,6 +99,7 @@ CREATE TABLE api_operations (
     summary TEXT,
     parameters JSONB,                 -- Query, Path, Header, Cookie params & schema
     request_schema JSONB,             -- JSON schema của requestBody
+    request_media_type TEXT,           -- Content-Type của request body được chọn (Flyway V2)
     responses_schema JSONB,           -- JSON schema của responses theo status code
     security JSONB,                   -- Yêu cầu Auth (Bearer, ApiKey, etc.)
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
