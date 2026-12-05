@@ -47,6 +47,10 @@ public class TestCaseEntity {
     private JsonNode request;
 
     @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "unchained_request")
+    private JsonNode unchainedRequest;
+
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "assertion_rules", nullable = false)
     private JsonNode assertions;
 
@@ -81,8 +85,7 @@ public class TestCaseEntity {
 
     public TestCaseDto toDto() {
         return new TestCaseDto(id, operation == null ? null : operation.getOperationId(), name, testType,
-                orderIndex == null ? 0 : orderIndex, request.deepCopy(), assertions.deepCopy(),
-                extractions == null ? JsonNodeFactory.instance.arrayNode() : extractions.deepCopy());
+                orderIndex == null ? 0 : orderIndex, request.deepCopy(), assertions.deepCopy(), extractions());
     }
 
     UUID suiteId() {
@@ -93,9 +96,18 @@ public class TestCaseEntity {
         return operation == null ? null : operation.getSpec().getProjectId();
     }
 
-    void configureStep(int orderIndex, JsonNode request, JsonNode extractions) {
+    JsonNode extractions() {
+        return extractions == null ? JsonNodeFactory.instance.arrayNode() : extractions.deepCopy();
+    }
+
+    JsonNode requestBeforeChaining() {
+        return (unchainedRequest == null ? request : unchainedRequest).deepCopy();
+    }
+
+    void configureStep(int orderIndex, JsonNode request, JsonNode extractions, JsonNode unchainedRequest) {
         this.orderIndex = orderIndex;
         this.request = request;
         this.extractions = extractions;
+        this.unchainedRequest = unchainedRequest;
     }
 }

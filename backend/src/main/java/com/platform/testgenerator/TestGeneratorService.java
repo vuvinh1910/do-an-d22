@@ -29,7 +29,7 @@ public class TestGeneratorService {
     public TestCaseDto generateValid(UUID operationId, UUID suiteId, int orderIndex) {
         ApiOperation operation = findOperation(operationId);
         JsonNode bodySchema = requestSchema(operation);
-        ObjectNode request = requestFor(operation, bodySchema, true);
+        ObjectNode request = requestFor(operation, bodySchema, requiredParameters(operation), true);
         return cases.save(createCase(operation, suiteId, orderIndex, TestType.VALID, "Valid request", request,
                 successAssertions(operation))).toDto();
     }
@@ -38,25 +38,23 @@ public class TestGeneratorService {
     public List<TestCaseDto> generateCases(UUID operationId, UUID suiteId, int firstOrderIndex) {
         ApiOperation operation = findOperation(operationId);
         JsonNode bodySchema = requestSchema(operation);
-        ObjectNode request = requestFor(operation, bodySchema, true);
+        List<RequestParameter> parameters = requiredParameters(operation);
+        ObjectNode request = requestFor(operation, bodySchema, parameters, true);
         ArrayNode success = successAssertions(operation);
         int order = firstOrderIndex;
         List<TestCaseEntity> generated = new ArrayList<>();
         generated.add(createCase(operation, suiteId, order, TestType.VALID, "Valid request", request, success));
-        if (bodySchema != null) {
-            int invalidStatus = expectedError(operation, 400, 422);
-            for (var variant : RequestBodyVariants.generate(bodySchema, request.get("body"))) {
-                ObjectNode mutated = request.deepCopy().set("body", variant.body());
-                ArrayNode assertions = variant.valid() ? success : statusAssertion(invalidStatus);
-                order = Math.incrementExact(order);
-                generated.add(createCase(operation, suiteId, order, variant.type(), variant.description(),
-                        mutated, assertions));
-            }
+        int invalidStatus = expectedError(operation, 400, 422);
+        for (var variant : requestVariants(request, bodySchema, parameters)) {
+            ArrayNode assertions = variant.valid() ? success : statusAssertion(invalidStatus);
+            order = Math.incrementExact(order);
+            generated.add(createCase(operation, suiteId, order, variant.type(), variant.description(),
+                    variant.request(), assertions));
         }
         if (requiresAuthentication(operation.getSecurity())) {
             int authStatus = expectedError(operation, 401, 403);
             generated.add(createCase(operation, suiteId, Math.incrementExact(order), TestType.AUTH,
-                    "Missing credentials", requestFor(operation, bodySchema, false), statusAssertion(authStatus)));
+                    "Missing credentials", requestFor(operation, bodySchema, parameters, false), statusAssertion(authStatus)));
         }
         return cases.saveAll(generated).stream().map(TestCaseEntity::toDto).toList();
     }
@@ -101,31 +99,43 @@ public class TestGeneratorService {
         return schema == null || schema.isNull() ? null : Draft7Schema.convert(schema, true);
     }
 
-    private ObjectNode requestFor(ApiOperation operation, JsonNode bodySchema, boolean includeCredentials) {
+    private List<RequestParameter> requiredParameters(ApiOperation operation) {
+        List<RequestParameter> parameters = new ArrayList<>();
+        if (operation.getParameters() == null) {
+            return parameters;
+        }
+        for (JsonNode parameter : operation.getParameters()) {
+            String location = parameter.path("in").asText();
+            if (!parameter.path("required").asBoolean() && !location.equals("path")) {
+                continue;
+            }
+            String name = parameter.path("name").asText();
+            JsonNode source = parameter.get("schema");
+            if (source == null) {
+                throw new IllegalArgumentException("Required parameter is missing a schema: " + name);
+            }
+            JsonNode schema = Draft7Schema.convert(source, true);
+            parameters.add(new RequestParameter(location, name, schema, SchemaExamples.generate(schema)));
+        }
+        return parameters;
+    }
+
+    private ObjectNode requestFor(ApiOperation operation, JsonNode bodySchema, List<RequestParameter> parameters,
+                                  boolean includeCredentials) {
         ObjectNode request = NODES.objectNode().put("method", operation.getMethod()).put("path", operation.getPath());
         ObjectNode headers = request.putObject("headers");
         ObjectNode pathParams = request.putObject("pathParams");
         ObjectNode queryParams = request.putObject("queryParams");
         List<String> cookies = new ArrayList<>();
-        if (operation.getParameters() != null) {
-            for (JsonNode parameter : operation.getParameters()) {
-                String location = parameter.path("in").asText();
-                if (!parameter.path("required").asBoolean() && !location.equals("path")) {
-                    continue;
-                }
-                JsonNode schema = parameter.get("schema");
-                if (schema == null) {
-                    throw new IllegalArgumentException("Required parameter is missing a schema: " + parameter.path("name").asText());
-                }
-                JsonNode value = SchemaExamples.generate(Draft7Schema.convert(schema, true));
-                String name = parameter.path("name").asText();
-                switch (location) {
-                    case "path" -> pathParams.put(name, scalarParameter(name, value));
-                    case "header" -> headers.put(name, scalarParameter(name, value));
-                    case "query" -> queryParams.set(name, queryParameter(name, value));
-                    case "cookie" -> cookies.add(name + "=" + scalarParameter(name, value));
-                    default -> throw new IllegalArgumentException("Unsupported parameter location: " + location);
-                }
+        for (RequestParameter parameter : parameters) {
+            String name = parameter.name();
+            JsonNode value = parameter.value();
+            switch (parameter.location()) {
+                case "path" -> pathParams.put(name, scalarParameter(name, value));
+                case "header" -> headers.put(name, scalarParameter(name, value));
+                case "query" -> queryParams.set(name, queryParameter(name, value));
+                case "cookie" -> cookies.add(name + "=" + scalarParameter(name, value));
+                default -> throw new IllegalArgumentException("Unsupported parameter location: " + parameter.location());
             }
         }
         if (bodySchema != null) {
@@ -139,6 +149,58 @@ public class TestGeneratorService {
             headers.put("Cookie", String.join("; ", cookies));
         }
         return request;
+    }
+
+    private List<RequestVariant> requestVariants(ObjectNode request, JsonNode bodySchema,
+                                                 List<RequestParameter> parameters) {
+        List<RequestVariant> variants = new ArrayList<>();
+        if (bodySchema != null) {
+            for (var variant : SchemaVariants.generate(bodySchema, request.get("body"), "body")) {
+                ObjectNode mutated = request.deepCopy().set("body", variant.value());
+                variants.add(new RequestVariant(variant.type(), variant.description(), mutated, variant.valid()));
+            }
+        }
+        for (RequestParameter parameter : parameters) {
+            addParameterVariants(request, parameter, variants);
+        }
+        return variants;
+    }
+
+    private void addParameterVariants(ObjectNode request, RequestParameter parameter, List<RequestVariant> variants) {
+        String section = switch (parameter.location()) {
+            case "path" -> "pathParams";
+            case "query" -> "queryParams";
+            case "header" -> "headers";
+            default -> null;
+        };
+        if (section == null || !parameter.value().isValueNode()) {
+            return;
+        }
+        String name = parameter.name();
+        boolean query = section.equals("queryParams");
+        JsonNode original = query ? parameter.value() : NODES.textNode(parameter.value().asText());
+        // A security scheme may have replaced the parameter value with a credential placeholder.
+        if (!original.equals(request.path(section).get(name))) {
+            return;
+        }
+        String description = parameter.location() + " parameter " + name;
+        for (var variant : SchemaVariants.generate(parameter.schema(), parameter.value(), description)) {
+            // String parameters are text on the wire, and an empty path parameter changes the matched route.
+            if ((variant.type() == TestType.TYPE_ERROR && parameter.value().isTextual())
+                    || (section.equals("pathParams") && variant.value().asText().isEmpty())) {
+                continue;
+            }
+            ObjectNode mutated = request.deepCopy();
+            JsonNode value = query ? variant.value() : NODES.textNode(variant.value().asText());
+            mutated.withObjectProperty(section).set(name, value);
+            variants.add(new RequestVariant(variant.type(), variant.description(), mutated, variant.valid()));
+        }
+        if (!section.equals("pathParams")) {
+            ObjectNode missing = request.deepCopy();
+            missing.withObjectProperty(section).remove(name);
+            variants.add(new RequestVariant(TestType.MISSING_REQUIRED, "Missing required " + description,
+                    missing, false));
+        }
     }
 
     private void applySecurity(JsonNode alternatives, ObjectNode headers, ObjectNode query, List<String> cookies) {
@@ -247,5 +309,11 @@ public class TestGeneratorService {
         JsonNode responses = operation.getResponsesSchema();
         return responses != null && !responses.has(Integer.toString(primary))
                 && responses.has(Integer.toString(alternative)) ? alternative : primary;
+    }
+
+    private record RequestParameter(String location, String name, JsonNode schema, JsonNode value) {
+    }
+
+    private record RequestVariant(TestType type, String description, ObjectNode request, boolean valid) {
     }
 }

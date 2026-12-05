@@ -25,4 +25,6 @@ backend/src/main/java/com/platform/
 2. `TestGeneratorService.generateValid(operationId, suiteId, orderIndex)` sinh một ca hợp lệ. `generateCases(operationId, suiteId, firstOrderIndex)` sinh cả ca hợp lệ, ca biên và ca lỗi cho một operation. Cả hai dùng UUID của bản ghi `ApiOperation`. `suiteId` có thể bỏ trống.
 3. `TestCaseChainService.configure(steps, firstOrderIndex)` lưu thứ tự và quy tắc trích xuất. Ví dụ, bước tạo user đặt biến `userId` từ JSONPath `$.id`. Bước đọc user gắn biến đó vào `/pathParams/id` trong request template.
 
-Generator tạo request body JSON và xuất assertion schema Draft 7. Khi không thể sinh payload hợp lệ hoặc chuyển schema sang dialect Worker hỗ trợ, service báo lỗi trước khi lưu. Kiểm tra các service bằng `mvn -pl backend test` từ thư mục gốc.
+Generator đọc tên trường và ràng buộc từ OpenAPI. Bộ sinh dùng schema của body JSON và các tham số bắt buộc để tạo request hợp lệ. Ca biên và ca lỗi áp dụng cho body và tham số kiểu đơn trong path, query, header. Với path, bộ sinh giữ đủ tham số để Worker tạo được URL. Ca `NEGATIVE` hiện kiểm tra giá trị ngoài `enum`.
+
+Assertion schema phản hồi dùng Draft 7. Khi không thể sinh payload hợp lệ hoặc chuyển schema sang dialect Worker hỗ trợ, service báo lỗi trước khi lưu. Kiểm tra các service bằng `mvn -pl backend test` từ thư mục gốc.

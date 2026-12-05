@@ -13,23 +13,25 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-final class RequestBodyVariants {
+final class SchemaVariants {
     private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
     private static final int MAX_STRING_LENGTH = 10000;
 
-    private final JsonNode body;
+    private final JsonNode original;
+    private final String rootName;
     private final JsonSchema validator;
     private final List<Variant> variants = new ArrayList<>();
     private final Set<VariantKey> emitted = new HashSet<>();
 
-    private RequestBodyVariants(JsonNode schema, JsonNode body) {
-        this.body = body;
+    private SchemaVariants(JsonNode schema, JsonNode original, String rootName) {
+        this.original = original;
+        this.rootName = rootName;
         this.validator = Draft7Schema.validator(schema);
     }
 
-    static List<Variant> generate(JsonNode schema, JsonNode body) {
-        var generator = new RequestBodyVariants(schema, body);
-        generator.visit(schema, body, JsonPointer.empty());
+    static List<Variant> generate(JsonNode schema, JsonNode value, String rootName) {
+        var generator = new SchemaVariants(schema, value, rootName);
+        generator.visit(schema, value, JsonPointer.empty());
         return List.copyOf(generator.variants);
     }
 
@@ -120,10 +122,10 @@ final class RequestBodyVariants {
     }
 
     private void add(TestType type, JsonPointer path, String description, JsonNode replacement, Boolean expectedValid) {
-        JsonNode updated = path.matches() ? replacement : update(body.deepCopy(), path, replacement);
+        JsonNode updated = path.matches() ? replacement : update(original.deepCopy(), path, replacement);
         boolean valid = validator.validate(updated).isEmpty();
         if ((expectedValid == null || valid == expectedValid) && emitted.add(new VariantKey(type, updated))) {
-            variants.add(new Variant(type, (path.matches() ? "body" : path.toString()) + " " + description,
+            variants.add(new Variant(type, (path.matches() ? rootName : path.toString()) + " " + description,
                     updated, valid));
         }
     }
@@ -152,9 +154,9 @@ final class RequestBodyVariants {
                 : NODES.numberNode(value);
     }
 
-    record Variant(TestType type, String description, JsonNode body, boolean valid) {
+    record Variant(TestType type, String description, JsonNode value, boolean valid) {
     }
 
-    private record VariantKey(TestType type, JsonNode body) {
+    private record VariantKey(TestType type, JsonNode value) {
     }
 }

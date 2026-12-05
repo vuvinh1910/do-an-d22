@@ -13,7 +13,7 @@ import java.util.List;
 
 final class SchemaExamples {
     private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
-    private static final int MAX_SAMPLE_LENGTH = 10000;
+    static final int MAX_SAMPLE_LENGTH = 10000;
 
     private SchemaExamples() {
     }
@@ -58,6 +58,12 @@ final class SchemaExamples {
                 JsonNode sample = build(schema, type, seed);
                 if (validator.validate(sample).isEmpty()) {
                     return sample;
+                }
+                if (type.equals("string") && schema.path("pattern").isTextual()) {
+                    JsonNode matching = PatternExamples.find(schema, validator, seed);
+                    if (matching != null) {
+                        return matching;
+                    }
                 }
             } catch (NoSampleException ignored) {
                 // A type union can have another satisfiable member.

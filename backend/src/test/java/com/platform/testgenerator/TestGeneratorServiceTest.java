@@ -79,6 +79,30 @@ class TestGeneratorServiceTest {
     }
 
     @Test
+    void generatesValuesForRequiredStringPatternsAndLengthConstraints() throws Exception {
+        UUID id = UUID.randomUUID();
+        var operation = mock(ApiOperation.class);
+        JsonNode schema = JSON.readTree("""
+                {"type":"object","required":["postalCode","region"],"properties":{
+                  "postalCode":{"type":"string","pattern":"^[0-9]{5}$"},
+                  "region":{"type":"string","pattern":"^[A-Z]+$","minLength":3,"maxLength":3}
+                }}
+                """);
+        when(operations.findById(id)).thenReturn(Optional.of(operation));
+        when(operation.getMethod()).thenReturn("POST");
+        when(operation.getPath()).thenReturn("/addresses");
+        when(operation.getRequestSchema()).thenReturn(schema);
+        when(cases.save(any(TestCaseEntity.class))).thenAnswer(call -> call.getArgument(0));
+
+        var valid = new TestGeneratorService(operations, cases).generateValid(id, null, 0);
+        JsonNode body = valid.request().path("body");
+
+        assertThat(body.path("postalCode").asText()).matches("[0-9]{5}");
+        assertThat(body.path("region").asText()).matches("[A-Z]{3}");
+        assertThat(Draft7Schema.validator(Draft7Schema.convert(schema, true)).validate(body)).isEmpty();
+    }
+
+    @Test
     void refusesToPersistAnInvalidHappyPath() throws Exception {
         UUID id = UUID.randomUUID();
         var operation = mock(ApiOperation.class);
@@ -140,6 +164,63 @@ class TestGeneratorServiceTest {
         assertThat(result.getLast().testType()).isEqualTo(TestType.AUTH);
         assertThat(result.getLast().request().at("/queryParams/key").isMissingNode()).isTrue();
         assertThat(result.getLast().assertions().at("/0/expected").asInt()).isEqualTo(403);
+    }
+
+    @Test
+    void generatesCasesFromPathQueryAndHeaderSchemasWithoutARequestBody() {
+        var specs = mock(ApiSpecRepository.class);
+        when(specs.save(any(ApiSpec.class))).thenAnswer(call -> call.getArgument(0));
+        when(operations.saveAll(any())).thenAnswer(call -> call.getArgument(0));
+        var imported = new OpenApiImportService(new OpenApiParserService(), specs, operations)
+                .importSpec(UUID.randomUUID(), "inventory.yaml", """
+                        openapi: 3.0.3
+                        info: {title: Inventory, version: '1'}
+                        paths:
+                          /inventory/{zone}:
+                            get:
+                              parameters:
+                                - {name: zone, in: path, required: true, schema: {type: integer, minimum: 2}}
+                                - {name: batchSize, in: query, required: true, schema: {type: integer, minimum: 4, maximum: 7}}
+                                - {name: X-Region, in: header, required: true, schema: {type: string, enum: [north, south]}}
+                                - {name: label, in: query, schema: {type: string}}
+                              responses:
+                                '200': {description: OK}
+                                '422': {description: Invalid parameter}
+                        """);
+        UUID operationId = UUID.randomUUID();
+        when(operations.findById(operationId)).thenReturn(Optional.of(imported.operations().getFirst()));
+        when(cases.saveAll(any())).thenAnswer(call -> call.getArgument(0));
+
+        var generated = new TestGeneratorService(operations, cases).generateCases(operationId, null, 0);
+        var happyPath = generated.getFirst();
+
+        assertThat(happyPath.request().at("/queryParams/batchSize").asInt()).isEqualTo(4);
+        assertThat(happyPath.request().at("/headers/X-Region").asText()).isEqualTo("north");
+        assertThat(generated).allSatisfy(test -> {
+            assertThat(test.request().has("body")).isFalse();
+            assertThat(test.request().at("/pathParams/zone").isTextual()).isTrue();
+            assertThat(test.request().at("/queryParams/label").isMissingNode()).isTrue();
+        });
+        for (int boundary : new int[]{3, 4, 7, 8}) {
+            assertThat(generated).anySatisfy(test -> {
+                assertThat(test.testType()).isEqualTo(TestType.BOUNDARY);
+                assertThat(test.request().at("/queryParams/batchSize").asInt()).isEqualTo(boundary);
+                assertThat(test.request().at("/pathParams/zone").asText()).isEqualTo("2");
+                assertThat(test.assertions().at("/0/expected").asInt())
+                        .isEqualTo(boundary < 4 || boundary > 7 ? 422 : 200);
+            });
+        }
+        assertThat(generated.stream().filter(test -> test.testType() == TestType.MISSING_REQUIRED).toList())
+                .hasSize(2).anySatisfy(test -> assertThat(test.request().at("/headers/X-Region").isMissingNode()).isTrue())
+                .anySatisfy(test -> assertThat(test.request().at("/queryParams/batchSize").isMissingNode()).isTrue());
+        assertThat(generated).anySatisfy(test -> {
+            assertThat(test.testType()).isEqualTo(TestType.TYPE_ERROR);
+            assertThat(test.request().at("/pathParams/zone").asText()).isEqualTo("wrong-type");
+        });
+        assertThat(generated).anySatisfy(test -> {
+            assertThat(test.testType()).isEqualTo(TestType.NEGATIVE);
+            assertThat(test.request().at("/headers/X-Region").asText()).isNotIn("north", "south");
+        });
     }
 
     @Test

@@ -131,6 +131,7 @@ CREATE TABLE test_cases (
     
     -- Request payload template (có thể chứa biến {{userId}})
     request_template JSONB NOT NULL, -- { "headers": {}, "params": {}, "body": {} }
+    unchained_request JSONB,         -- Request trước khi áp dụng chaining (Flyway V3)
     
     -- Quy tắc kiểm tra kết quả
     assertion_rules JSONB NOT NULL,  -- [ { "type": "STATUS_CODE", "expected": 200 }, ... ]
