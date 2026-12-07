@@ -197,6 +197,49 @@ class TestResultMapperTest {
         }
     }
 
+    @Test
+    void sensitiveOnlyRedactionMasksSecretsWhileKeepingSafeDiagnostics() throws Exception {
+        var sensitiveMapper = new TestResultMapper(Clock.fixed(now, ZoneOffset.UTC), TestResultMapper.RedactionMode.SENSITIVE_ONLY);
+        var reqBody = json.readTree("{\"username\":\"alice\",\"password\":\"super-secret\",\"nested\":{\"api_key\":\"k123\"}}");
+        var request = new ResolvedHttpRequest(
+                HttpMethod.POST,
+                URI.create("https://api.example.com/users?page=1&api_key=secret-query"),
+                Map.of("Authorization", List.of("Bearer jwt-secret"), "Content-Type", List.of("application/json")),
+                reqBody
+        );
+        var response = new HttpResponseData(
+                201,
+                Map.of("Content-Type", List.of("application/json"), "Set-Cookie", List.of("sid=secret-cookie")),
+                "{\"id\":42,\"username\":\"alice\",\"accessToken\":\"tok-secret\"}",
+                35,
+                null
+        );
+        var rule = new AssertionResult("status", "STATUS_CODE", true,
+                json.getNodeFactory().numberNode(201), json.getNodeFactory().numberNode(201), "Status code matched 201");
+        var stepResult = new SequentialExecution.StepResult(caseId.toString(), SequentialExecution.Status.PASSED,
+                request, response, new AssertionEngine.Evaluation(List.of(rule)), null);
+
+        var mapped = sensitiveMapper.map(runId, caseId, "Create user", "VALID", stepResult);
+        String wire = json.writeValueAsString(mapped);
+
+        assertFalse(wire.contains("super-secret"));
+        assertFalse(wire.contains("k123"));
+        assertFalse(wire.contains("secret-query"));
+        assertFalse(wire.contains("jwt-secret"));
+        assertFalse(wire.contains("secret-cookie"));
+        assertFalse(wire.contains("tok-secret"));
+
+        assertEquals("https://api.example.com/users?page=1&api_key=[REDACTED]", mapped.requestSent().path("url").asText());
+        assertEquals("alice", mapped.requestSent().path("body").path("username").asText());
+        assertEquals("[REDACTED]", mapped.requestSent().path("body").path("password").asText());
+        assertEquals("[REDACTED]", mapped.requestSent().path("headers").path("Authorization").asText());
+        assertEquals("application/json", mapped.requestSent().path("headers").path("Content-Type").asText());
+        assertEquals(42, mapped.responseReceived().path("body").path("id").asInt());
+        assertEquals("[REDACTED]", mapped.responseReceived().path("body").path("accessToken").asText());
+        assertEquals(201, mapped.assertionResults().get(0).expected().asInt());
+        assertEquals("Status code matched 201", mapped.assertionResults().get(0).message());
+    }
+
     private SequentialExecution.StepResult step(SequentialExecution.Status status, String body, boolean passed) {
         var request = new ResolvedHttpRequest(HttpMethod.POST, URI.create("https://example.com/private-value"),
                 Map.of("Authorization", List.of("private-value")), TextNode.valueOf("private-value"));

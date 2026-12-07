@@ -38,6 +38,8 @@ spring:
         prefetch: 1
 
 app:
+  worker:
+    redaction-mode: ${WORKER_REDACTION_MODE:SENSITIVE_ONLY}
   rabbitmq:
     exchange: test.exchange
     queue:
