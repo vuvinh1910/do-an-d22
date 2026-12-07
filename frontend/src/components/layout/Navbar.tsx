@@ -1,0 +1,142 @@
+import React from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Layers, LogOut, User as UserIcon, FolderGit2 } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+
+export const Navbar: React.FC = () => {
+  const { user, logout, isAuthenticated } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login');
+  };
+
+  return (
+    <header
+      style={{
+        height: '60px',
+        backgroundColor: 'var(--bg-secondary)',
+        borderBottom: '1px solid var(--border-color)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        padding: '0 24px',
+        position: 'sticky',
+        top: 0,
+        zIndex: 100,
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
+        <Link to="/projects" style={{ display: 'flex', alignItems: 'center', gap: '10px', textDecoration: 'none' }}>
+          <div
+            style={{
+              padding: '6px',
+              borderRadius: '8px',
+              backgroundColor: 'var(--primary-light)',
+              display: 'flex',
+              alignItems: 'center',
+            }}
+          >
+            <Layers color="var(--primary)" size={20} />
+          </div>
+          <span style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text-main)', letterSpacing: '-0.01em' }}>
+            OpenAPI Testing Platform
+          </span>
+        </Link>
+
+        {isAuthenticated && (
+          <nav style={{ display: 'flex', alignItems: 'center', gap: '12px', marginLeft: '16px' }}>
+            <Link
+              to="/projects"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                fontSize: '13px',
+                fontWeight: 500,
+                color: 'var(--text-muted)',
+                padding: '6px 12px',
+                borderRadius: 'var(--radius)',
+                textDecoration: 'none',
+              }}
+            >
+              <FolderGit2 size={16} />
+              <span>Projects</span>
+            </Link>
+          </nav>
+        )}
+      </div>
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+        {isAuthenticated ? (
+          <>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', fontSize: '13px' }}>
+              <div
+                style={{
+                  width: '28px',
+                  height: '28px',
+                  borderRadius: '50%',
+                  backgroundColor: 'var(--border-color)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <UserIcon size={16} color="var(--text-main)" />
+              </div>
+              <span style={{ color: 'var(--text-main)', fontWeight: 500 }}>{user?.fullName || user?.email}</span>
+            </div>
+
+            <button
+              onClick={handleLogout}
+              title="Logout"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '6px 12px',
+                backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                color: '#f87171',
+                borderRadius: 'var(--radius)',
+                fontSize: '13px',
+                fontWeight: 500,
+              }}
+            >
+              <LogOut size={16} />
+              <span>Logout</span>
+            </button>
+          </>
+        ) : (
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <Link
+              to="/login"
+              style={{
+                padding: '6px 14px',
+                color: 'var(--text-main)',
+                fontSize: '14px',
+                textDecoration: 'none',
+              }}
+            >
+              Login
+            </Link>
+            <Link
+              to="/register"
+              style={{
+                padding: '6px 14px',
+                backgroundColor: 'var(--primary)',
+                color: '#fff',
+                borderRadius: 'var(--radius)',
+                fontSize: '14px',
+                fontWeight: 500,
+                textDecoration: 'none',
+              }}
+            >
+              Sign Up
+            </Link>
+          </div>
+        )}
+      </div>
+    </header>
+  );
+};
