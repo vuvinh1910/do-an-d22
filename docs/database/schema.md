@@ -99,6 +99,7 @@ CREATE TABLE api_operations (
     summary TEXT,
     parameters JSONB,                 -- Query, Path, Header, Cookie params & schema
     request_schema JSONB,             -- JSON schema của requestBody
+    request_media_type TEXT,           -- Content-Type của request body được chọn (Flyway V2)
     responses_schema JSONB,           -- JSON schema của responses theo status code
     security JSONB,                   -- Yêu cầu Auth (Bearer, ApiKey, etc.)
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
@@ -130,6 +131,7 @@ CREATE TABLE test_cases (
     
     -- Request payload template (có thể chứa biến {{userId}})
     request_template JSONB NOT NULL, -- { "headers": {}, "params": {}, "body": {} }
+    unchained_request JSONB,         -- Request trước khi áp dụng chaining (Flyway V3)
     
     -- Quy tắc kiểm tra kết quả
     assertion_rules JSONB NOT NULL,  -- [ { "type": "STATUS_CODE", "expected": 200 }, ... ]
