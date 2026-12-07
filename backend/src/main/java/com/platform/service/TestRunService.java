@@ -25,6 +25,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -145,10 +147,33 @@ public class TestRunService {
                     .testCases(payloadTestCases)
                     .build();
 
-            jobPublisher.publishJob(jobPayload);
             savedRun.setStartedAt(Instant.now());
             savedRun.setStatus("RUNNING");
             savedRun = testRunRepository.save(savedRun);
+
+            // Publish to RabbitMQ strictly after the DB transaction commits so the Worker
+            // always sees the committed test_runs row before inserting into test_results.
+            if (TransactionSynchronizationManager.isActualTransactionActive()) {
+                final UUID committedRunId = savedRun.getId();
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        try {
+                            jobPublisher.publishJob(jobPayload);
+                        } catch (Exception ex) {
+                            log.error("Failed to publish test execution job after commit for runId={}: {}",
+                                    committedRunId, ex.getMessage(), ex);
+                            testRunRepository.findById(committedRunId).ifPresent(failedRun -> {
+                                failedRun.setStatus("FAILED");
+                                failedRun.setFinishedAt(Instant.now());
+                                testRunRepository.save(failedRun);
+                            });
+                        }
+                    }
+                });
+            } else {
+                jobPublisher.publishJob(jobPayload);
+            }
         } catch (Exception ex) {
             log.error("Failed to publish test execution job to RabbitMQ: {}", ex.getMessage(), ex);
             savedRun.setStatus("FAILED");
@@ -297,16 +322,18 @@ public class TestRunService {
             if (template.hasNonNull("path")) {
                 path = template.get("path").asText();
             }
-            if (template.has("headers")) {
+            if (template.hasNonNull("headers")) {
                 headers = objectMapper.convertValue(template.get("headers"), new TypeReference<>() {});
+                headers.values().removeIf(java.util.Objects::isNull);
             }
-            if (template.has("pathParams")) {
+            if (template.hasNonNull("pathParams")) {
                 pathParams = objectMapper.convertValue(template.get("pathParams"), new TypeReference<>() {});
+                pathParams.values().removeIf(java.util.Objects::isNull);
             }
-            if (template.has("queryParams")) {
+            if (template.hasNonNull("queryParams")) {
                 queryParams = objectMapper.convertValue(template.get("queryParams"), new TypeReference<>() {});
             }
-            if (template.has("body")) {
+            if (template.hasNonNull("body")) {
                 body = objectMapper.convertValue(template.get("body"), Object.class);
             }
         }

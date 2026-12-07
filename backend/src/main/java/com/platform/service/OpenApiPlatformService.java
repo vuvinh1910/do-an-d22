@@ -1,0 +1,325 @@
+package com.platform.service;
+
+import com.platform.dto.explorer.ApiOperationDto;
+import com.platform.dto.explorer.ApiSpecDto;
+import com.platform.dto.openapi.ConfigureChainRequest;
+import com.platform.dto.openapi.GenerateTestsRequest;
+import com.platform.dto.openapi.GenerateTestsResponse;
+import com.platform.dto.openapi.ImportSpecResponse;
+import com.platform.dto.testcase.TestCaseDto;
+import com.platform.entity.ApiOperationEntity;
+import com.platform.entity.ApiSpecEntity;
+import com.platform.entity.TestCaseEntity;
+import com.platform.entity.TestSuiteEntity;
+import com.platform.entity.TestSuiteTestCaseEntity;
+import com.platform.exception.BadRequestException;
+import com.platform.exception.ResourceNotFoundException;
+import com.platform.openapi.ApiOperation;
+import com.platform.openapi.ApiSpec;
+import com.platform.openapi.OpenApiImportService;
+import com.platform.repository.ApiOperationRepository;
+import com.platform.repository.ApiSpecRepository;
+import com.platform.repository.TestCaseRepository;
+import com.platform.repository.TestSuiteRepository;
+import com.platform.repository.TestSuiteTestCaseRepository;
+import com.platform.testgenerator.TestCaseChainService;
+import com.platform.testgenerator.TestGeneratorService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+@Service
+public class OpenApiPlatformService {
+
+    private static final Logger log = LoggerFactory.getLogger(OpenApiPlatformService.class);
+
+    private final OpenApiImportService openApiImportService;
+    private final TestGeneratorService testGeneratorService;
+    private final TestCaseChainService testCaseChainService;
+    private final ProjectService projectService;
+    private final TestSuiteService testSuiteService;
+    private final TestCaseService testCaseService;
+    private final ApiSpecRepository apiSpecRepository;
+    private final ApiOperationRepository apiOperationRepository;
+    private final TestCaseRepository testCaseRepository;
+    private final TestSuiteRepository testSuiteRepository;
+    private final TestSuiteTestCaseRepository suiteTestCaseRepository;
+
+    public OpenApiPlatformService(
+            OpenApiImportService openApiImportService,
+            TestGeneratorService testGeneratorService,
+            TestCaseChainService testCaseChainService,
+            ProjectService projectService,
+            TestSuiteService testSuiteService,
+            TestCaseService testCaseService,
+            ApiSpecRepository apiSpecRepository,
+            ApiOperationRepository apiOperationRepository,
+            TestCaseRepository testCaseRepository,
+            TestSuiteRepository testSuiteRepository,
+            TestSuiteTestCaseRepository suiteTestCaseRepository
+    ) {
+        this.openApiImportService = openApiImportService;
+        this.testGeneratorService = testGeneratorService;
+        this.testCaseChainService = testCaseChainService;
+        this.projectService = projectService;
+        this.testSuiteService = testSuiteService;
+        this.testCaseService = testCaseService;
+        this.apiSpecRepository = apiSpecRepository;
+        this.apiOperationRepository = apiOperationRepository;
+        this.testCaseRepository = testCaseRepository;
+        this.testSuiteRepository = testSuiteRepository;
+        this.suiteTestCaseRepository = suiteTestCaseRepository;
+    }
+
+    @Transactional
+    public ImportSpecResponse importSpec(UUID projectId, String filename, String rawContent, UUID userId) {
+        projectService.getAccessibleProject(projectId, userId);
+
+        OpenApiImportService.ImportResult imported = openApiImportService.importSpec(projectId, filename, rawContent);
+        ApiSpec spec = imported.spec();
+        List<ApiOperation> ops = imported.operations();
+
+        ApiSpecDto specDto = ApiSpecDto.builder()
+                .id(spec.getId())
+                .projectId(spec.getProjectId())
+                .title(spec.getTitle())
+                .version(spec.getVersion())
+                .format(spec.getFormat().name())
+                .operationCount(ops.size())
+                .createdAt(spec.getCreatedAt())
+                .build();
+
+        List<ApiOperationDto> operationDtos = ops.stream()
+                .map(op -> ApiOperationDto.builder()
+                        .id(op.getId())
+                        .specId(spec.getId())
+                        .method(op.getMethod())
+                        .path(op.getPath())
+                        .operationId(op.getOperationId())
+                        .summary(op.getSummary())
+                        .parameters(op.getParameters())
+                        .requestSchema(op.getRequestSchema())
+                        .responsesSchema(op.getResponsesSchema())
+                        .security(op.getSecurity())
+                        .createdAt(op.getCreatedAt())
+                        .build())
+                .toList();
+
+        return ImportSpecResponse.builder()
+                .spec(specDto)
+                .operations(operationDtos)
+                .build();
+    }
+
+    @Transactional
+    public GenerateTestsResponse generateTestsForOperation(UUID operationId, GenerateTestsRequest request, UUID userId) {
+        ApiOperationEntity operation = apiOperationRepository.findById(operationId)
+                .orElseThrow(() -> new ResourceNotFoundException("API Operation not found with id: " + operationId));
+        ApiSpecEntity spec = apiSpecRepository.findById(operation.getSpecId())
+                .orElseThrow(() -> new ResourceNotFoundException("API Spec not found with id: " + operation.getSpecId()));
+        projectService.getAccessibleProject(spec.getProjectId(), userId);
+
+        TestSuiteEntity targetSuite = resolveTargetSuite(spec.getProjectId(), request, userId);
+        UUID targetSuiteId = targetSuite != null ? targetSuite.getId() : null;
+        int startOrder = resolveStartOrder(targetSuiteId, request);
+
+        List<com.platform.testgenerator.TestCaseDto> generated =
+                testGeneratorService.generateCases(operationId, targetSuiteId, startOrder);
+
+        List<TestCaseDto> platformCases = syncGeneratedCases(spec.getProjectId(), targetSuiteId, generated);
+
+        return GenerateTestsResponse.builder()
+                .suiteId(targetSuiteId)
+                .suiteName(targetSuite != null ? targetSuite.getName() : null)
+                .generatedCount(platformCases.size())
+                .testCases(platformCases)
+                .skippedOperations(Collections.emptyList())
+                .build();
+    }
+
+    @Transactional
+    public GenerateTestsResponse generateTestsForSpec(UUID specId, GenerateTestsRequest request, UUID userId) {
+        ApiSpecEntity spec = apiSpecRepository.findById(specId)
+                .orElseThrow(() -> new ResourceNotFoundException("API Spec not found with id: " + specId));
+        projectService.getAccessibleProject(spec.getProjectId(), userId);
+
+        List<ApiOperationEntity> operations = apiOperationRepository.findBySpecId(specId);
+        if (operations.isEmpty()) {
+            throw new BadRequestException("API Spec has no operations to generate tests for");
+        }
+
+        TestSuiteEntity targetSuite = resolveTargetSuite(spec.getProjectId(), request, userId);
+        UUID targetSuiteId = targetSuite != null ? targetSuite.getId() : null;
+        int nextOrder = resolveStartOrder(targetSuiteId, request);
+
+        List<TestCaseDto> allGenerated = new ArrayList<>();
+        List<String> skipped = new ArrayList<>();
+
+        for (ApiOperationEntity op : operations) {
+            try {
+                List<com.platform.testgenerator.TestCaseDto> generated =
+                        testGeneratorService.generateCases(op.getId(), targetSuiteId, nextOrder);
+                List<TestCaseDto> synced = syncGeneratedCases(spec.getProjectId(), targetSuiteId, generated);
+                allGenerated.addAll(synced);
+                nextOrder += generated.size();
+            } catch (IllegalArgumentException ex) {
+                log.warn("Skipped generating test cases for {} {}: {}", op.getMethod(), op.getPath(), ex.getMessage());
+                skipped.add(op.getMethod() + " " + op.getPath() + ": " + ex.getMessage());
+            }
+        }
+
+        return GenerateTestsResponse.builder()
+                .suiteId(targetSuiteId)
+                .suiteName(targetSuite != null ? targetSuite.getName() : null)
+                .generatedCount(allGenerated.size())
+                .testCases(allGenerated)
+                .skippedOperations(skipped)
+                .build();
+    }
+
+    @Transactional
+    public List<TestCaseDto> configureChain(ConfigureChainRequest request, UUID userId) {
+        if (request == null || request.getSteps() == null || request.getSteps().size() < 2) {
+            throw new BadRequestException("A test chain requires at least two steps");
+        }
+
+        for (ConfigureChainRequest.StepRequest step : request.getSteps()) {
+            testCaseService.getAccessibleTestCase(step.getTestCaseId(), userId);
+        }
+
+        int firstOrderIndex = request.getFirstOrderIndex() != null ? request.getFirstOrderIndex() : 1;
+
+        List<TestCaseChainService.Step> chainSteps = request.getSteps().stream()
+                .map(step -> {
+                    List<TestCaseChainService.Extraction> extractions = step.getExtractions() == null
+                            ? List.of()
+                            : step.getExtractions().stream()
+                                    .map(e -> new TestCaseChainService.Extraction(
+                                            e.getVariableName(),
+                                            e.getSource(),
+                                            e.getJsonPath(),
+                                            e.getHeaderName()))
+                                    .toList();
+                    Map<String, String> bindings = step.getBindings() == null ? Map.of() : step.getBindings();
+                    return new TestCaseChainService.Step(step.getTestCaseId(), extractions, bindings);
+                })
+                .toList();
+
+        List<com.platform.testgenerator.TestCaseDto> updated =
+                testCaseChainService.configure(chainSteps, firstOrderIndex);
+
+        List<TestCaseDto> results = new ArrayList<>(updated.size());
+        for (com.platform.testgenerator.TestCaseDto dto : updated) {
+            TestCaseEntity entity = testCaseRepository.findById(dto.id()).orElse(null);
+            if (entity != null) {
+                if (entity.getSuiteId() != null) {
+                    suiteTestCaseRepository.findBySuiteIdAndTestCaseId(entity.getSuiteId(), entity.getId())
+                            .ifPresent(join -> {
+                                join.setOrderIndex(dto.orderIndex());
+                                suiteTestCaseRepository.save(join);
+                            });
+                }
+                results.add(toPlatformDto(entity));
+            }
+        }
+        return results;
+    }
+
+    private TestSuiteEntity resolveTargetSuite(UUID projectId, GenerateTestsRequest request, UUID userId) {
+        if (request == null) {
+            return null;
+        }
+        if (request.getSuiteId() != null) {
+            TestSuiteEntity suite = testSuiteService.getAccessibleSuite(request.getSuiteId(), userId);
+            if (!suite.getProjectId().equals(projectId)) {
+                throw new BadRequestException("TestSuite does not belong to the same project as the API Spec");
+            }
+            return suite;
+        }
+        if (request.getNewSuiteName() != null && !request.getNewSuiteName().isBlank()) {
+            TestSuiteEntity created = TestSuiteEntity.builder()
+                    .projectId(projectId)
+                    .name(request.getNewSuiteName().trim())
+                    .description("Auto-generated from OpenAPI specification")
+                    .build();
+            return testSuiteRepository.save(created);
+        }
+        return null;
+    }
+
+    private int resolveStartOrder(UUID targetSuiteId, GenerateTestsRequest request) {
+        if (request != null && request.getFirstOrderIndex() != null) {
+            return request.getFirstOrderIndex();
+        }
+        if (targetSuiteId != null) {
+            return (int) suiteTestCaseRepository.countBySuiteId(targetSuiteId) + 1;
+        }
+        return 1;
+    }
+
+    private List<TestCaseDto> syncGeneratedCases(
+            UUID projectId,
+            UUID targetSuiteId,
+            List<com.platform.testgenerator.TestCaseDto> generated
+    ) {
+        List<TestCaseDto> result = new ArrayList<>(generated.size());
+        for (com.platform.testgenerator.TestCaseDto dto : generated) {
+            if (targetSuiteId != null && !suiteTestCaseRepository.existsBySuiteIdAndTestCaseId(targetSuiteId, dto.id())) {
+                TestSuiteTestCaseEntity membership = TestSuiteTestCaseEntity.builder()
+                        .suiteId(targetSuiteId)
+                        .testCaseId(dto.id())
+                        .orderIndex(dto.orderIndex())
+                        .build();
+                suiteTestCaseRepository.save(membership);
+            }
+
+            TestCaseEntity entity = testCaseRepository.findById(dto.id()).orElse(null);
+            if (entity != null) {
+                if (entity.getProjectId() == null) {
+                    entity.setProjectId(projectId);
+                    entity = testCaseRepository.save(entity);
+                }
+                result.add(toPlatformDto(entity));
+            } else {
+                result.add(TestCaseDto.builder()
+                        .id(dto.id())
+                        .projectId(projectId)
+                        .suiteId(targetSuiteId)
+                        .name(dto.name())
+                        .testType(dto.testType().name())
+                        .requestTemplate(dto.request())
+                        .assertionRules(dto.assertions())
+                        .extractionRules(dto.extractions())
+                        .orderIndex(dto.orderIndex())
+                        .isActive(true)
+                        .build());
+            }
+        }
+        return result;
+    }
+
+    private TestCaseDto toPlatformDto(TestCaseEntity entity) {
+        return TestCaseDto.builder()
+                .id(entity.getId())
+                .projectId(entity.getProjectId())
+                .suiteId(entity.getSuiteId())
+                .operationId(entity.getOperationId())
+                .name(entity.getName())
+                .testType(entity.getTestType())
+                .requestTemplate(entity.getRequestTemplate())
+                .assertionRules(entity.getAssertionRules())
+                .extractionRules(entity.getExtractionRules())
+                .orderIndex(entity.getOrderIndex())
+                .isActive(entity.getIsActive())
+                .createdAt(entity.getCreatedAt())
+                .updatedAt(entity.getUpdatedAt())
+                .build();
+    }
+}

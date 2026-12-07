@@ -51,6 +51,10 @@ public class TestCaseEntity {
     private JsonNode requestTemplate;
 
     @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "unchained_request", columnDefinition = "jsonb")
+    private JsonNode unchainedRequest;
+
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "assertion_rules", columnDefinition = "jsonb", nullable = false)
     private JsonNode assertionRules;
 

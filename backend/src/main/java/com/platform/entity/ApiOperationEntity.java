@@ -53,6 +53,9 @@ public class ApiOperationEntity {
     @Column(name = "request_schema", columnDefinition = "jsonb")
     private JsonNode requestSchema;
 
+    @Column(name = "request_media_type", columnDefinition = "TEXT")
+    private String requestMediaType;
+
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "responses_schema", columnDefinition = "jsonb")
     private JsonNode responsesSchema;

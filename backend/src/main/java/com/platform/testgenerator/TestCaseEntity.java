@@ -21,12 +21,15 @@ import org.hibernate.type.SqlTypes;
 import java.time.Instant;
 import java.util.UUID;
 
-@Entity
+@Entity(name = "GeneratedTestCaseEntity")
 @Table(name = "test_cases")
 public class TestCaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
+
+    @Column(name = "project_id")
+    private UUID projectId;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "operation_id")
@@ -68,12 +71,16 @@ public class TestCaseEntity {
     @Column(name = "created_at", updatable = false)
     private Instant createdAt;
 
+    @Column(name = "updated_at")
+    private Instant updatedAt;
+
     protected TestCaseEntity() {
     }
 
     TestCaseEntity(ApiOperation operation, UUID suiteId, String name, TestType testType, int orderIndex,
                    JsonNode request, JsonNode assertions, JsonNode extractions) {
         this.operation = operation;
+        this.projectId = operation != null && operation.getSpec() != null ? operation.getSpec().getProjectId() : null;
         this.suiteId = suiteId;
         this.name = name.substring(0, name.offsetByCodePoints(0, Math.min(name.codePointCount(0, name.length()), 255)));
         this.testType = testType;
@@ -81,6 +88,7 @@ public class TestCaseEntity {
         this.request = request;
         this.assertions = assertions;
         this.extractions = extractions;
+        this.updatedAt = Instant.now();
     }
 
     public TestCaseDto toDto() {
@@ -93,7 +101,10 @@ public class TestCaseEntity {
     }
 
     UUID projectId() {
-        return operation == null ? null : operation.getSpec().getProjectId();
+        if (projectId != null) {
+            return projectId;
+        }
+        return operation == null || operation.getSpec() == null ? null : operation.getSpec().getProjectId();
     }
 
     JsonNode extractions() {
@@ -109,5 +120,6 @@ public class TestCaseEntity {
         this.request = request;
         this.extractions = extractions;
         this.unchainedRequest = unchainedRequest;
+        this.updatedAt = Instant.now();
     }
 }
