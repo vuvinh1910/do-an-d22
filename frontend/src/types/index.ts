@@ -235,6 +235,25 @@ export interface ApiOperation {
   createdAt: string;
 }
 
+export interface ImportSpecResponse {
+  spec: ApiSpec;
+  operations: ApiOperation[];
+}
+
+export interface GenerateTestsRequest {
+  suiteId?: string;
+  newSuiteName?: string;
+  firstOrderIndex?: number;
+}
+
+export interface GenerateTestsResponse {
+  suiteId?: string;
+  suiteName?: string;
+  generatedCount: number;
+  testCases: TestCase[];
+  skippedOperations: string[];
+}
+
 export interface TestRunDetailedReport {
   runId: string;
   projectId: string;

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { NavLink, Outlet, useParams, Link } from 'react-router-dom';
 import {
   LayoutDashboard,
+  FileJson,
   Server,
   FolderKanban,
   FileCode2,
@@ -26,6 +27,7 @@ export const ProjectLayout: React.FC = () => {
 
   const navItems = [
     { label: 'Dashboard', path: `/projects/${id}/dashboard`, icon: LayoutDashboard },
+    { label: 'API Specs', path: `/projects/${id}/specs`, icon: FileJson },
     { label: 'Environments', path: `/projects/${id}/environments`, icon: Server },
     { label: 'Test Suites', path: `/projects/${id}/suites`, icon: FolderKanban },
     { label: 'Test Cases', path: `/projects/${id}/test-cases`, icon: FileCode2 },

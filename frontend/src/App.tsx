@@ -9,6 +9,7 @@ import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { ProjectsPage } from './pages/ProjectsPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { ApiSpecsPage } from './pages/ApiSpecsPage';
 import { EnvironmentsPage } from './pages/EnvironmentsPage';
 import { TestSuitesPage } from './pages/TestSuitesPage';
 import { TestCasesPage } from './pages/TestCasesPage';
@@ -83,6 +84,7 @@ export default function App() {
                 >
                   <Route index element={<Navigate to="dashboard" replace />} />
                   <Route path="dashboard" element={<DashboardPage />} />
+                  <Route path="specs" element={<ApiSpecsPage />} />
                   <Route path="environments" element={<EnvironmentsPage />} />
                   <Route path="suites" element={<TestSuitesPage />} />
                   <Route path="test-cases" element={<TestCasesPage />} />
