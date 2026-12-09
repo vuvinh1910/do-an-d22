@@ -44,6 +44,13 @@ export const explorerApi = {
     return res.data.data;
   },
 
+  importSpecFromUrl: async (projectId: string, url: string): Promise<ImportSpecResponse> => {
+    const res = await api.post<ApiResponse<ImportSpecResponse>>(`/projects/${projectId}/specs/import-url`, {
+      url,
+    });
+    return res.data.data;
+  },
+
   generateTestsForOperation: async (
     operationId: string,
     payload: GenerateTestsRequest

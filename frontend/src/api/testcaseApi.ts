@@ -17,6 +17,11 @@ export const testcaseApi = {
     return res.data.data;
   },
 
+  updateTestCase: async (id: string, data: any): Promise<TestCase> => {
+    const res = await api.put<ApiResponse<TestCase>>(`/test-cases/${id}`, data);
+    return res.data.data;
+  },
+
   deleteTestCase: async (id: string): Promise<void> => {
     await api.delete(`/test-cases/${id}`);
   },

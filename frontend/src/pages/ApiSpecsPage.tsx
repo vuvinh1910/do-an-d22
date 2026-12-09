@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   FolderPlus,
   Layers,
+  Globe,
 } from 'lucide-react';
 import { explorerApi } from '../api/explorerApi';
 import { suiteApi } from '../api/suiteApi';
@@ -223,6 +224,8 @@ export const ApiSpecsPage: React.FC = () => {
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [filename, setFilename] = useState('sample-api.yaml');
   const [rawContent, setRawContent] = useState('');
+  const [specUrl, setSpecUrl] = useState('');
+  const [importingUrl, setImportingUrl] = useState(false);
   const [importing, setImporting] = useState(false);
 
   // Generate modal state
@@ -283,6 +286,25 @@ export const ApiSpecsPage: React.FC = () => {
     setFilename(file.name);
     const text = await file.text();
     setRawContent(text);
+  };
+
+  const handleImportUrl = async () => {
+    if (!projectId || !specUrl.trim()) {
+      showToast('Enter an HTTP/HTTPS OpenAPI URL first', 'error');
+      return;
+    }
+    setImportingUrl(true);
+    try {
+      const res = await explorerApi.importSpecFromUrl(projectId, specUrl.trim());
+      showToast(`Imported "${res.spec.title}" from URL (${res.operations.length} operations)!`, 'success');
+      setIsImportOpen(false);
+      setSpecUrl('');
+      await loadSpecsAndSuites(res.spec.id);
+    } catch (err: any) {
+      showToast(err.response?.data?.message || 'Failed to fetch/parse OpenAPI from URL', 'error');
+    } finally {
+      setImportingUrl(false);
+    }
   };
 
   const handleImport = async (e: React.FormEvent) => {
@@ -520,6 +542,59 @@ export const ApiSpecsPage: React.FC = () => {
 
       {/* Import Spec Modal */}
       <Modal isOpen={isImportOpen} onClose={() => setIsImportOpen(false)} title="Import OpenAPI Specification" maxWidth="780px">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {/* Direct URL Import bar */}
+          <div
+            style={{
+              padding: '12px 14px',
+              backgroundColor: 'rgba(59, 130, 246, 0.08)',
+              border: '1px solid rgba(59, 130, 246, 0.28)',
+              borderRadius: 'var(--radius)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '8px',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+              <span style={{ fontSize: '12px', fontWeight: 600, color: '#93c5fd', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                <Globe size={14} /> Import directly from OpenAPI / Swagger URL
+              </span>
+              <button
+                type="button"
+                onClick={() => setSpecUrl('http://sample-api:8088/v3/api-docs')}
+                style={{ fontSize: '11px', padding: '3px 8px', borderRadius: '6px', backgroundColor: 'rgba(255,255,255,0.08)', color: 'var(--text-main)' }}
+              >
+                Use Sample API URL
+              </button>
+            </div>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <input
+                type="url"
+                value={specUrl}
+                onChange={(e) => setSpecUrl(e.target.value)}
+                placeholder="http://sample-api:8088/v3/api-docs or https://petstore3.swagger.io/api/v3/openapi.json"
+                style={{ flex: 1 }}
+              />
+              <button
+                type="button"
+                onClick={handleImportUrl}
+                disabled={importingUrl || !specUrl.trim()}
+                style={{
+                  padding: '8px 14px',
+                  backgroundColor: 'var(--primary)',
+                  color: '#fff',
+                  borderRadius: 'var(--radius)',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  whiteSpace: 'nowrap',
+                  opacity: importingUrl || !specUrl.trim() ? 0.6 : 1,
+                }}
+              >
+                {importingUrl ? 'Fetching...' : 'Fetch URL'}
+              </button>
+            </div>
+          </div>
+
         <form onSubmit={handleImport} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
             <label
@@ -612,6 +687,7 @@ export const ApiSpecsPage: React.FC = () => {
             </button>
           </div>
         </form>
+        </div>
       </Modal>
 
       {/* Generate Tests Modal */}

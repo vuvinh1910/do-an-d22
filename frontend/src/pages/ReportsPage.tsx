@@ -8,6 +8,7 @@ import {
   Bug,
   CheckCircle2,
   Sparkles,
+  Download,
 } from 'lucide-react';
 import { reportApi } from '../api/reportApi';
 import { aiApi } from '../api/aiApi';
@@ -72,6 +73,75 @@ export const ReportsPage: React.FC = () => {
     }
   };
 
+  const triggerDownload = (filename: string, content: string, mime: string) => {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExportJson = () => {
+    if (!runReport) return;
+    const payload = { report: runReport, aiAnalysis: aiAnalysis || undefined, exportedAt: new Date().toISOString() };
+    triggerDownload(`test-run-report-${runReport.runId.slice(0, 8)}.json`, JSON.stringify(payload, null, 2), 'application/json');
+    showToast('Exported JSON report', 'success');
+  };
+
+  const handleExportHtml = () => {
+    if (!runReport) return;
+    const esc = (v: any) =>
+      String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const failedRows = runReport.failedTestCases
+      .map(
+        (fc) => `<tr>
+          <td>${esc(fc.name)}</td>
+          <td>${esc(fc.testType)}</td>
+          <td>${esc(fc.httpStatus ?? 'N/A')}</td>
+          <td>${esc(fc.expectedStatus ?? 'N/A')}</td>
+          <td>${esc(fc.responseTimeMs ?? 0)} ms</td>
+          <td>${esc(fc.assertionFailure || fc.errorMessage || '—')}</td>
+        </tr>`
+      )
+      .join('');
+    const aiSection = aiAnalysis
+      ? `<h2>AI Root-Cause Analysis (${esc(aiAnalysis.overallSeverity)} — ${esc(aiAnalysis.modelUsed)})</h2>
+         <p>${esc(aiAnalysis.summary)}</p>
+         <ul>${aiAnalysis.findings
+           .map(
+             (f) =>
+               `<li><strong>[${esc(f.severity)}] ${esc(f.issueType)}</strong> (<code>${esc(f.endpoint)}</code>): ${esc(f.rootCause)} — <em>Recommendation:</em> ${esc(f.recommendation)}</li>`
+           )
+           .join('')}</ul>`
+      : '';
+    const html = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Test Run Report — ${esc(runReport.suiteName)}</title>
+<style>body{font-family:system-ui,sans-serif;max-width:1000px;margin:24px auto;padding:0 16px;color:#0f172a}
+h1,h2{color:#1e293b}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}
+.card{border:1px solid #cbd5e1;border-radius:8px;padding:12px}.val{font-size:22px;font-weight:700}
+table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left;font-size:13px}th{background:#f1f5f9}</style></head>
+<body>
+<h1>OpenAPI Automated Test Report</h1>
+<p><strong>Project:</strong> ${esc(runReport.projectName)} | <strong>Suite:</strong> ${esc(runReport.suiteName)} | <strong>Environment:</strong> ${esc(runReport.environmentName)} | <strong>Status:</strong> ${esc(runReport.status)}</p>
+<div class="grid">
+  <div class="card"><div>Pass Rate</div><div class="val">${runReport.passRate.toFixed(1)}%</div><div>${runReport.passed}/${runReport.total} passed</div></div>
+  <div class="card"><div>Failed / Skipped</div><div class="val">${runReport.failed} / ${runReport.skipped}</div></div>
+  <div class="card"><div>P95 / P99 Latency</div><div class="val">${runReport.p95ResponseTimeMs} / ${runReport.p99ResponseTimeMs} ms</div></div>
+  <div class="card"><div>Duration</div><div class="val">${runReport.durationMs} ms</div></div>
+</div>
+${aiSection}
+<h2>Failed Test Cases (${runReport.failedTestCases.length})</h2>
+<table><thead><tr><th>Test Case</th><th>Type</th><th>HTTP</th><th>Expected</th><th>Latency</th><th>Failure Detail</th></tr></thead>
+<tbody>${failedRows || '<tr><td colspan="6">Zero failures — all test cases passed!</td></tr>'}</tbody></table>
+</body></html>`;
+    triggerDownload(`test-run-report-${runReport.runId.slice(0, 8)}.html`, html, 'text/html');
+    showToast('Exported HTML report', 'success');
+  };
+
   if (loading) return <LoadingSpinner message="Generating analytical reports..." />;
   if (!projectReport) return null;
 
@@ -107,24 +177,62 @@ export const ReportsPage: React.FC = () => {
               </select>
             </div>
             {selectedRunId && (
-              <button
-                onClick={handleRunAiAnalysis}
-                disabled={analyzingAi}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  padding: '9px 14px',
-                  backgroundColor: 'rgba(99, 102, 241, 0.2)',
-                  color: '#a5b4fc',
-                  borderRadius: 'var(--radius)',
-                  fontSize: '13px',
-                  fontWeight: 600,
-                }}
-              >
-                <Sparkles size={15} />
-                <span>{analyzingAi ? 'Analyzing...' : 'AI Root-Cause Analysis'}</span>
-              </button>
+              <>
+                <button
+                  onClick={handleRunAiAnalysis}
+                  disabled={analyzingAi}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '9px 14px',
+                    backgroundColor: 'rgba(99, 102, 241, 0.2)',
+                    color: '#a5b4fc',
+                    borderRadius: 'var(--radius)',
+                    fontSize: '13px',
+                    fontWeight: 600,
+                  }}
+                >
+                  <Sparkles size={15} />
+                  <span>{analyzingAi ? 'Analyzing...' : 'AI Root-Cause Analysis'}</span>
+                </button>
+                {runReport && (
+                  <>
+                    <button
+                      onClick={handleExportHtml}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        padding: '9px 12px',
+                        backgroundColor: 'rgba(255,255,255,0.06)',
+                        color: 'var(--text-main)',
+                        borderRadius: 'var(--radius)',
+                        fontSize: '13px',
+                        fontWeight: 600,
+                      }}
+                    >
+                      <Download size={14} /> HTML
+                    </button>
+                    <button
+                      onClick={handleExportJson}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        padding: '9px 12px',
+                        backgroundColor: 'rgba(255,255,255,0.06)',
+                        color: 'var(--text-main)',
+                        borderRadius: 'var(--radius)',
+                        fontSize: '13px',
+                        fontWeight: 600,
+                      }}
+                    >
+                      <Download size={14} /> JSON
+                    </button>
+                  </>
+                )}
+              </>
             )}
           </div>
         )}
