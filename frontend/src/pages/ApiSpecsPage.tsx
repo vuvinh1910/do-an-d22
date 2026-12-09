@@ -630,6 +630,7 @@ export const ApiSpecsPage: React.FC = () => {
                 type="radio"
                 checked={suiteMode === 'new'}
                 onChange={() => setSuiteMode('new')}
+                style={{ width: 'auto' }}
               />
               <FolderPlus size={15} /> Create a new Test Suite automatically
             </label>
@@ -651,6 +652,7 @@ export const ApiSpecsPage: React.FC = () => {
                     type="radio"
                     checked={suiteMode === 'existing'}
                     onChange={() => setSuiteMode('existing')}
+                    style={{ width: 'auto' }}
                   />
                   <CheckCircle2 size={15} /> Add into an existing Test Suite
                 </label>
@@ -675,6 +677,7 @@ export const ApiSpecsPage: React.FC = () => {
                 type="radio"
                 checked={suiteMode === 'none'}
                 onChange={() => setSuiteMode('none')}
+                style={{ width: 'auto' }}
               />
               Generate into Project Test Cases only (unassigned)
             </label>

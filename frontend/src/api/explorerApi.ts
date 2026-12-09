@@ -67,6 +67,7 @@ export const explorerApi = {
   },
 
   configureChain: async (payload: {
+    suiteId?: string;
     firstOrderIndex?: number;
     steps: {
       testCaseId: string;

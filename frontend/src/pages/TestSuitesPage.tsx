@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Plus, FolderKanban, PlayCircle, Trash2, Edit3, Link2, Unlink } from 'lucide-react';
+import { Plus, FolderKanban, PlayCircle, Trash2, Edit3, Link2, Unlink, GitBranch } from 'lucide-react';
 import { suiteApi } from '../api/suiteApi';
 import { testcaseApi } from '../api/testcaseApi';
+import { explorerApi } from '../api/explorerApi';
 import { TestCase, TestSuite } from '../types';
 import { useToast } from '../context/ToastContext';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
@@ -37,6 +38,17 @@ export const TestSuitesPage: React.FC = () => {
 
   // Run modal
   const [runModalSuiteId, setRunModalSuiteId] = useState<string | null>(null);
+
+  // Chain steps modal
+  const [isChainModalOpen, setIsChainModalOpen] = useState(false);
+  const [chainSourceId, setChainSourceId] = useState('');
+  const [chainTargetId, setChainTargetId] = useState('');
+  const [chainVarName, setChainVarName] = useState('createdId');
+  const [chainSourceType, setChainSourceType] = useState<'BODY' | 'HEADER'>('BODY');
+  const [chainJsonPath, setChainJsonPath] = useState('$.id');
+  const [chainHeaderName, setChainHeaderName] = useState('X-Session-Token');
+  const [chainBindPointer, setChainBindPointer] = useState('/pathParams/id');
+  const [chaining, setChaining] = useState(false);
 
   const loadSuites = async (selectId?: string) => {
     if (!projectId) return;
@@ -160,6 +172,67 @@ export const TestSuitesPage: React.FC = () => {
       await loadSuites(selectedSuite.id);
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Failed to remove test case', 'error');
+    }
+  };
+
+  const openChainModal = () => {
+    if (suiteCases.length < 2) {
+      showToast('Add at least two test cases to the suite before chaining', 'error');
+      return;
+    }
+    setChainSourceId(suiteCases[0].id);
+    setChainTargetId(suiteCases[1].id);
+    setChainVarName('createdId');
+    setChainSourceType('BODY');
+    setChainJsonPath('$.id');
+    setChainHeaderName('X-Session-Token');
+    setChainBindPointer('/pathParams/id');
+    setIsChainModalOpen(true);
+  };
+
+  const handleConfigureChain = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedSuite || !chainSourceId || !chainTargetId) return;
+    if (chainSourceId === chainTargetId) {
+      showToast('Source and target steps must be different test cases', 'error');
+      return;
+    }
+    const varName = chainVarName.trim();
+    const pointer = chainBindPointer.trim();
+    if (!varName || !pointer.startsWith('/')) {
+      showToast('Provide a variable name and a JSON Pointer starting with / (e.g. /pathParams/id)', 'error');
+      return;
+    }
+
+    setChaining(true);
+    try {
+      await explorerApi.configureChain({
+        suiteId: selectedSuite.id,
+        firstOrderIndex: 1,
+        steps: [
+          {
+            testCaseId: chainSourceId,
+            extractions: [
+              chainSourceType === 'BODY'
+                ? { variableName: varName, source: 'BODY', jsonPath: chainJsonPath.trim() }
+                : { variableName: varName, source: 'HEADER', headerName: chainHeaderName.trim() },
+            ],
+            bindings: {},
+          },
+          {
+            testCaseId: chainTargetId,
+            extractions: [],
+            bindings: { [pointer]: varName },
+          },
+        ],
+      });
+      showToast('API test case chain configured successfully!', 'success');
+      setIsChainModalOpen(false);
+      await loadSuiteCases(selectedSuite.id);
+    } catch (err: any) {
+      showToast(err.response?.data?.message || 'Failed to configure test case chain', 'error');
+    } finally {
+      setChaining(false);
     }
   };
 
@@ -299,7 +372,25 @@ export const TestSuitesPage: React.FC = () => {
                 </span>
               </div>
 
-              <div style={{ display: 'flex', gap: '10px' }}>
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                {suiteCases.length >= 2 && (
+                  <button
+                    onClick={openChainModal}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '7px 14px',
+                      backgroundColor: 'rgba(99, 102, 241, 0.2)',
+                      color: '#a5b4fc',
+                      borderRadius: 'var(--radius)',
+                      fontSize: '13px',
+                      fontWeight: 600,
+                    }}
+                  >
+                    <GitBranch size={15} /> Chain Steps
+                  </button>
+                )}
                 <button
                   onClick={openAddCaseModal}
                   style={{
@@ -364,7 +455,17 @@ export const TestSuitesPage: React.FC = () => {
                   {suiteCases.map((tc, idx) => (
                     <tr key={tc.id}>
                       <td style={{ color: 'var(--text-dim)' }}>{idx + 1}</td>
-                      <td style={{ fontWeight: 500 }}>{tc.name}</td>
+                      <td style={{ fontWeight: 500 }}>
+                        <div>{tc.name}</div>
+                        {tc.extractionRules && tc.extractionRules.length > 0 && (
+                          <div style={{ fontSize: '11px', color: '#a5b4fc', marginTop: '3px' }}>
+                            Extracts:{' '}
+                            {tc.extractionRules
+                              .map((r: any) => `{{${r.variableName}}}`)
+                              .join(', ')}
+                          </div>
+                        )}
+                      </td>
                       <td>{renderTestTypeBadge(tc.testType)}</td>
                       <td>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -494,6 +595,125 @@ export const TestSuitesPage: React.FC = () => {
                 Add to Suite
               </button>
             )}
+          </div>
+        </form>
+      </Modal>
+
+      {/* Chain Steps Modal */}
+      <Modal
+        isOpen={isChainModalOpen}
+        onClose={() => setIsChainModalOpen(false)}
+        title="Configure API Chaining (Extract → Bind)"
+        maxWidth="620px"
+      >
+        <form onSubmit={handleConfigureChain} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
+            Extract a response value from Step 1 into a runtime variable and inject it into Step 2&apos;s request field.
+          </p>
+
+          <div>
+            <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>
+              Step 1 — Producer Test Case (Extracts Value) *
+            </label>
+            <select value={chainSourceId} onChange={(e) => setChainSourceId(e.target.value)} required>
+              {suiteCases.map((tc) => (
+                <option key={tc.id} value={tc.id}>
+                  [{tc.testType}] {tc.name} ({tc.requestTemplate?.method} {tc.requestTemplate?.path})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 140px 1fr', gap: '10px' }}>
+            <div>
+              <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', marginBottom: '4px' }}>
+                Variable Name *
+              </label>
+              <input
+                type="text"
+                value={chainVarName}
+                onChange={(e) => setChainVarName(e.target.value)}
+                placeholder="createdUserId"
+                required
+              />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', marginBottom: '4px' }}>
+                Source *
+              </label>
+              <select
+                value={chainSourceType}
+                onChange={(e) => setChainSourceType(e.target.value as 'BODY' | 'HEADER')}
+              >
+                <option value="BODY">BODY</option>
+                <option value="HEADER">HEADER</option>
+              </select>
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', marginBottom: '4px' }}>
+                {chainSourceType === 'BODY' ? 'Definite JSONPath *' : 'Response Header Name *'}
+              </label>
+              {chainSourceType === 'BODY' ? (
+                <input
+                  type="text"
+                  value={chainJsonPath}
+                  onChange={(e) => setChainJsonPath(e.target.value)}
+                  placeholder="$.id"
+                  required
+                />
+              ) : (
+                <input
+                  type="text"
+                  value={chainHeaderName}
+                  onChange={(e) => setChainHeaderName(e.target.value)}
+                  placeholder="X-Session-Token"
+                  required
+                />
+              )}
+            </div>
+          </div>
+
+          <div>
+            <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>
+              Step 2 — Consumer Test Case (Uses Variable) *
+            </label>
+            <select value={chainTargetId} onChange={(e) => setChainTargetId(e.target.value)} required>
+              {suiteCases.map((tc) => (
+                <option key={tc.id} value={tc.id}>
+                  [{tc.testType}] {tc.name} ({tc.requestTemplate?.method} {tc.requestTemplate?.path})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', marginBottom: '4px' }}>
+              Target Request Field (JSON Pointer) *
+            </label>
+            <input
+              type="text"
+              value={chainBindPointer}
+              onChange={(e) => setChainBindPointer(e.target.value)}
+              placeholder="/pathParams/id or /headers/Authorization or /body/userId"
+              required
+            />
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '8px' }}>
+            <button
+              type="button"
+              onClick={() => setIsChainModalOpen(false)}
+              style={{ padding: '8px 16px', backgroundColor: 'transparent', color: 'var(--text-muted)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius)' }}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={chaining}
+              style={{ padding: '8px 18px', backgroundColor: 'var(--primary)', color: '#fff', borderRadius: 'var(--radius)', fontWeight: 600 }}
+            >
+              {chaining ? 'Configuring...' : 'Save Chain'}
+            </button>
           </div>
         </form>
       </Modal>
