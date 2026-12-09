@@ -7,9 +7,11 @@ import {
   TrendingUp,
   Bug,
   CheckCircle2,
+  Sparkles,
 } from 'lucide-react';
 import { reportApi } from '../api/reportApi';
-import { ProjectReportSummary, TestRunDetailedReport } from '../types';
+import { aiApi } from '../api/aiApi';
+import { AiRunAnalysis, ProjectReportSummary, TestRunDetailedReport } from '../types';
 import { useToast } from '../context/ToastContext';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
 import { MetricCard } from '../components/common/MetricCard';
@@ -25,6 +27,8 @@ export const ReportsPage: React.FC = () => {
 
   const [projectReport, setProjectReport] = useState<ProjectReportSummary | null>(null);
   const [runReport, setRunReport] = useState<TestRunDetailedReport | null>(null);
+  const [aiAnalysis, setAiAnalysis] = useState<AiRunAnalysis | null>(null);
+  const [analyzingAi, setAnalyzingAi] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -43,6 +47,7 @@ export const ReportsPage: React.FC = () => {
   }, [projectId]);
 
   useEffect(() => {
+    setAiAnalysis(null);
     if (!selectedRunId) {
       setRunReport(null);
       return;
@@ -52,6 +57,20 @@ export const ReportsPage: React.FC = () => {
       .then(setRunReport)
       .catch((err) => showToast(err.response?.data?.message || 'Failed to load run report', 'error'));
   }, [selectedRunId]);
+
+  const handleRunAiAnalysis = async () => {
+    if (!selectedRunId) return;
+    setAnalyzingAi(true);
+    try {
+      const result = await aiApi.analyzeTestRun(selectedRunId);
+      setAiAnalysis(result);
+      showToast('AI failure analysis completed', 'success');
+    } catch (err: any) {
+      showToast(err.response?.data?.message || 'Failed to run AI analysis', 'error');
+    } finally {
+      setAnalyzingAi(false);
+    }
+  };
 
   if (loading) return <LoadingSpinner message="Generating analytical reports..." />;
   if (!projectReport) return null;
@@ -74,17 +93,39 @@ export const ReportsPage: React.FC = () => {
         </div>
 
         {projectReport.recentRuns.length > 0 && (
-          <div style={{ minWidth: '280px' }}>
-            <select
-              value={selectedRunId}
-              onChange={(e) => setSearchParams({ runId: e.target.value })}
-            >
-              {projectReport.recentRuns.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.suiteName} ({r.environmentName}) — {r.status}
-                </option>
-              ))}
-            </select>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <div style={{ minWidth: '280px' }}>
+              <select
+                value={selectedRunId}
+                onChange={(e) => setSearchParams({ runId: e.target.value })}
+              >
+                {projectReport.recentRuns.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.suiteName} ({r.environmentName}) — {r.status}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {selectedRunId && (
+              <button
+                onClick={handleRunAiAnalysis}
+                disabled={analyzingAi}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '9px 14px',
+                  backgroundColor: 'rgba(99, 102, 241, 0.2)',
+                  color: '#a5b4fc',
+                  borderRadius: 'var(--radius)',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                }}
+              >
+                <Sparkles size={15} />
+                <span>{analyzingAi ? 'Analyzing...' : 'AI Root-Cause Analysis'}</span>
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -129,8 +170,80 @@ export const ReportsPage: React.FC = () => {
         />
       ) : (
         <>
+          {/* AI Failure Analysis Card */}
+          {aiAnalysis && (
+            <div
+              className="card"
+              style={{
+                padding: '20px',
+                borderColor: 'rgba(99, 102, 241, 0.45)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '14px',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Sparkles size={18} color="#a5b4fc" />
+                  <h3 style={{ fontSize: '16px', fontWeight: 600 }}>AI Root-Cause Analysis</h3>
+                  <Badge
+                    variant={
+                      aiAnalysis.overallSeverity === 'HEALTHY'
+                        ? 'success'
+                        : aiAnalysis.overallSeverity === 'CRITICAL' || aiAnalysis.overallSeverity === 'HIGH'
+                          ? 'danger'
+                          : 'warning'
+                    }
+                  >
+                    {aiAnalysis.overallSeverity}
+                  </Badge>
+                </div>
+                <span style={{ fontSize: '12px', color: 'var(--text-dim)' }}>
+                  Model: <code>{aiAnalysis.modelUsed}</code>
+                </span>
+              </div>
+
+              <p style={{ fontSize: '14px', color: 'var(--text-main)', lineHeight: 1.6 }}>
+                {aiAnalysis.summary}
+              </p>
+
+              {aiAnalysis.findings.length > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  {aiAnalysis.findings.map((f, idx) => (
+                    <div
+                      key={idx}
+                      style={{
+                        padding: '12px 14px',
+                        borderRadius: 'var(--radius)',
+                        backgroundColor: 'rgba(0,0,0,0.2)',
+                        border: '1px solid var(--border-subtle)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '6px',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <Badge variant={f.severity === 'CRITICAL' || f.severity === 'HIGH' ? 'danger' : 'warning'}>
+                          {f.severity}
+                        </Badge>
+                        <Badge variant="neutral">{f.issueType}</Badge>
+                        <code style={{ fontSize: '12px' }}>{f.endpoint}</code>
+                      </div>
+                      <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
+                        <strong>Root Cause:</strong> {f.rootCause}
+                      </div>
+                      <div style={{ fontSize: '13px', color: '#34d399' }}>
+                        <strong>Recommendation:</strong> {f.recommendation}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Endpoint Failures + Error Categories */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))', gap: '20px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px' }}>
             {/* Buggiest Endpoints */}
             <div
               style={{
@@ -147,7 +260,8 @@ export const ReportsPage: React.FC = () => {
               {activeEndpoints.length === 0 ? (
                 <div style={{ padding: '20px', color: 'var(--text-dim)', fontSize: '13px' }}>No endpoint execution metrics yet.</div>
               ) : (
-                <table>
+                <div className="table-scroll">
+                  <table>
                   <thead>
                     <tr>
                       <th>Endpoint</th>
@@ -178,7 +292,8 @@ export const ReportsPage: React.FC = () => {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                  </table>
+                </div>
               )}
             </div>
 
@@ -248,7 +363,8 @@ export const ReportsPage: React.FC = () => {
                   All test cases in this run passed!
                 </div>
               ) : (
-                <table>
+                <div className="table-scroll">
+                  <table>
                   <thead>
                     <tr>
                       <th>Test Case</th>
@@ -275,7 +391,8 @@ export const ReportsPage: React.FC = () => {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                  </table>
+                </div>
               )}
             </div>
           )}

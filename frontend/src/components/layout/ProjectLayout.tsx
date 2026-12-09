@@ -9,15 +9,71 @@ import {
   PlayCircle,
   FileBarChart2,
   ChevronRight,
+  Sparkles,
+  Users,
+  Trash2,
 } from 'lucide-react';
 import { projectApi } from '../../api/projectApi';
-import { Project } from '../../types';
+import { Project, ProjectMember } from '../../types';
 import { RunModal } from '../common/RunModal';
+import { Modal } from '../common/Modal';
+import { Badge } from '../common/Badge';
+import { useToast } from '../../context/ToastContext';
 
 export const ProjectLayout: React.FC = () => {
   const { id } = useParams<{ id: string }>();
+  const { showToast } = useToast();
   const [project, setProject] = useState<Project | null>(null);
   const [isRunModalOpen, setIsRunModalOpen] = useState(false);
+
+  // Members modal state
+  const [isMembersOpen, setIsMembersOpen] = useState(false);
+  const [members, setMembers] = useState<ProjectMember[]>([]);
+  const [memberEmail, setMemberEmail] = useState('');
+  const [memberRole, setMemberRole] = useState('MEMBER');
+  const [addingMember, setAddingMember] = useState(false);
+
+  const loadMembers = async () => {
+    if (!id) return;
+    try {
+      const list = await projectApi.getMembers(id);
+      setMembers(list);
+    } catch (err: any) {
+      showToast(err.response?.data?.message || 'Failed to load members', 'error');
+    }
+  };
+
+  const openMembersModal = () => {
+    setIsMembersOpen(true);
+    loadMembers();
+  };
+
+  const handleAddMember = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!id || !memberEmail.trim()) return;
+    setAddingMember(true);
+    try {
+      await projectApi.addMember(id, { email: memberEmail.trim(), role: memberRole });
+      showToast('Project member added', 'success');
+      setMemberEmail('');
+      await loadMembers();
+    } catch (err: any) {
+      showToast(err.response?.data?.message || 'Failed to add member', 'error');
+    } finally {
+      setAddingMember(false);
+    }
+  };
+
+  const handleRemoveMember = async (memberUserId: string) => {
+    if (!id) return;
+    try {
+      await projectApi.removeMember(id, memberUserId);
+      showToast('Member removed', 'success');
+      await loadMembers();
+    } catch (err: any) {
+      showToast(err.response?.data?.message || 'Failed to remove member', 'error');
+    }
+  };
 
   useEffect(() => {
     if (id) {
@@ -33,14 +89,19 @@ export const ProjectLayout: React.FC = () => {
     { label: 'Test Cases', path: `/projects/${id}/test-cases`, icon: FileCode2 },
     { label: 'Test Runs', path: `/projects/${id}/runs`, icon: PlayCircle },
     { label: 'Reports', path: `/projects/${id}/reports`, icon: FileBarChart2 },
+    { label: 'AI Assistant', path: `/projects/${id}/ai-suggestions`, icon: Sparkles },
   ];
 
   return (
-    <div style={{ display: 'flex', minHeight: 'calc(100vh - 60px)' }}>
+    <div style={{ display: 'flex', minHeight: 'calc(100vh - 60px)', width: '100%' }}>
       {/* Sidebar */}
       <aside
         style={{
-          width: '240px',
+          width: '230px',
+          position: 'sticky',
+          top: '60px',
+          height: 'calc(100vh - 60px)',
+          overflowY: 'auto',
           backgroundColor: 'var(--bg-secondary)',
           borderRight: '1px solid var(--border-color)',
           display: 'flex',
@@ -85,8 +146,27 @@ export const ProjectLayout: React.FC = () => {
           })}
         </nav>
 
-        {/* Quick Run Test Button */}
-        <div style={{ padding: '16px', borderTop: '1px solid var(--border-subtle)' }}>
+        {/* Quick Run Test & Members Buttons */}
+        <div style={{ padding: '16px', borderTop: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <button
+            onClick={openMembersModal}
+            style={{
+              width: '100%',
+              padding: '8px 14px',
+              backgroundColor: 'rgba(255,255,255,0.05)',
+              color: 'var(--text-main)',
+              borderRadius: 'var(--radius)',
+              fontSize: '13px',
+              fontWeight: 600,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '8px',
+            }}
+          >
+            <Users size={15} />
+            <span>Project Members</span>
+          </button>
           <button
             onClick={() => setIsRunModalOpen(true)}
             style={{
@@ -111,7 +191,7 @@ export const ProjectLayout: React.FC = () => {
       </aside>
 
       {/* Main Content Area */}
-      <main style={{ flex: 1, backgroundColor: 'var(--bg-primary)', overflowY: 'auto' }}>
+      <main style={{ flex: 1, minWidth: 0, backgroundColor: 'var(--bg-primary)', overflowX: 'hidden' }}>
         {/* Breadcrumb bar */}
         <div
           style={{
@@ -142,6 +222,84 @@ export const ProjectLayout: React.FC = () => {
           projectId={id}
         />
       )}
+
+      <Modal
+        isOpen={isMembersOpen}
+        onClose={() => setIsMembersOpen(false)}
+        title={`Project Members — ${project?.name || ''}`}
+        maxWidth="600px"
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <form onSubmit={handleAddMember} style={{ display: 'grid', gridTemplateColumns: '1fr 120px auto', gap: '8px' }}>
+            <input
+              type="email"
+              value={memberEmail}
+              onChange={(e) => setMemberEmail(e.target.value)}
+              placeholder="Registered user email..."
+              required
+            />
+            <select value={memberRole} onChange={(e) => setMemberRole(e.target.value)}>
+              <option value="ADMIN">ADMIN</option>
+              <option value="MEMBER">MEMBER</option>
+              <option value="VIEWER">VIEWER</option>
+            </select>
+            <button
+              type="submit"
+              disabled={addingMember}
+              style={{
+                padding: '8px 14px',
+                backgroundColor: 'var(--primary)',
+                color: '#fff',
+                borderRadius: 'var(--radius)',
+                fontSize: '13px',
+                fontWeight: 600,
+              }}
+            >
+              {addingMember ? 'Adding...' : 'Invite'}
+            </button>
+          </form>
+
+          <table>
+            <thead>
+              <tr>
+                <th>Member</th>
+                <th>Role</th>
+                <th style={{ textAlign: 'right' }}>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {members.map((m) => (
+                <tr key={m.id}>
+                  <td>
+                    <div style={{ fontWeight: 500 }}>{m.fullName}</div>
+                    <div style={{ fontSize: '12px', color: 'var(--text-dim)' }}>{m.email}</div>
+                  </td>
+                  <td>
+                    <Badge variant={m.role === 'OWNER' ? 'info' : m.role === 'ADMIN' ? 'warning' : 'neutral'}>
+                      {m.role}
+                    </Badge>
+                  </td>
+                  <td style={{ textAlign: 'right' }}>
+                    {m.role !== 'OWNER' && (
+                      <button
+                        onClick={() => handleRemoveMember(m.userId)}
+                        style={{
+                          padding: '5px 8px',
+                          backgroundColor: 'rgba(239,68,68,0.1)',
+                          color: '#f87171',
+                          borderRadius: '6px',
+                        }}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Modal>
     </div>
   );
 };

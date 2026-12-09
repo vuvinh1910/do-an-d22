@@ -292,3 +292,57 @@ export interface ProjectReportSummary {
   endpointFailureStats: EndpointFailureStat[];
   recentRuns: TestRun[];
 }
+
+// AI Suggestions & Run Analysis
+export interface AiSuggestion {
+  id: string;
+  projectId: string;
+  operationId: string;
+  operationMethod?: string;
+  operationPath?: string;
+  modelName: string;
+  promptContext?: string;
+  rationale?: string;
+  suggestedCase: {
+    name: string;
+    testType: string;
+    requestTemplate: any;
+    assertionRules: any[];
+    extractionRules?: any[];
+  };
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  reviewedBy?: string;
+  reviewedAt?: string;
+  createdAt: string;
+}
+
+export interface AiFinding {
+  endpoint: string;
+  issueType: string;
+  severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL' | string;
+  rootCause: string;
+  recommendation: string;
+}
+
+export interface AiRunAnalysis {
+  testRunId: string;
+  modelUsed: string;
+  overallSeverity: 'HEALTHY' | 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL' | string;
+  summary: string;
+  totalTests: number;
+  passedTests: number;
+  failedTests: number;
+  findings: AiFinding[];
+  analyzedAt: string;
+}
+
+// Project Members
+export interface ProjectMember {
+  id: string;
+  projectId: string;
+  userId: string;
+  email: string;
+  fullName: string;
+  role: 'OWNER' | 'ADMIN' | 'MEMBER' | 'VIEWER' | string;
+  createdAt: string;
+}

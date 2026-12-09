@@ -386,7 +386,7 @@ export const ApiSpecsPage: React.FC = () => {
           }}
         />
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: '300px 1fr', gap: '20px', alignItems: 'start' }}>
+        <div className="split-layout">
           {/* Specs list */}
           <div className="card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
             <h3 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
@@ -424,7 +424,7 @@ export const ApiSpecsPage: React.FC = () => {
           </div>
 
           {/* Operations table */}
-          <div className="card" style={{ padding: '20px' }}>
+          <div className="card" style={{ padding: '20px', minWidth: 0 }}>
             {selectedSpec && (
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
                 <div>
@@ -455,7 +455,8 @@ export const ApiSpecsPage: React.FC = () => {
             {operations.length === 0 ? (
               <p style={{ color: 'var(--text-muted)', fontSize: '14px' }}>No operations found in this spec.</p>
             ) : (
-              <table>
+              <div className="table-scroll">
+                <table>
                 <thead>
                   <tr>
                     <th>Method</th>
@@ -510,7 +511,8 @@ export const ApiSpecsPage: React.FC = () => {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+                </table>
+              </div>
             )}
           </div>
         </div>

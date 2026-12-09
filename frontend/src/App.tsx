@@ -10,6 +10,7 @@ import { RegisterPage } from './pages/RegisterPage';
 import { ProjectsPage } from './pages/ProjectsPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { ApiSpecsPage } from './pages/ApiSpecsPage';
+import { AiSuggestionsPage } from './pages/AiSuggestionsPage';
 import { EnvironmentsPage } from './pages/EnvironmentsPage';
 import { TestSuitesPage } from './pages/TestSuitesPage';
 import { TestCasesPage } from './pages/TestCasesPage';
@@ -91,6 +92,7 @@ export default function App() {
                   <Route path="runs" element={<TestRunsPage />} />
                   <Route path="runs/:runId" element={<TestRunDetailPage />} />
                   <Route path="reports" element={<ReportsPage />} />
+                  <Route path="ai-suggestions" element={<AiSuggestionsPage />} />
                 </Route>
 
                 <Route path="*" element={<Navigate to="/projects" replace />} />

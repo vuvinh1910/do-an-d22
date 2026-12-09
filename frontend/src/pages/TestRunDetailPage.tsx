@@ -223,7 +223,8 @@ export const TestRunDetailPage: React.FC = () => {
               : 'No test results recorded for this run.'}
           </div>
         ) : (
-          <table>
+          <div className="table-scroll">
+            <table>
             <thead>
               <tr>
                 <th>Test Case</th>
@@ -281,7 +282,8 @@ export const TestRunDetailPage: React.FC = () => {
                 </tr>
               ))}
             </tbody>
-          </table>
+            </table>
+          </div>
         )}
       </div>
 
@@ -358,8 +360,8 @@ export const TestRunDetailPage: React.FC = () => {
             </div>
 
             {/* Side-by-side Request vs Response */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-              <div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px' }}>
+              <div style={{ minWidth: 0 }}>
                 <h4 style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>
                   Request Sent
                 </h4>
@@ -367,7 +369,7 @@ export const TestRunDetailPage: React.FC = () => {
                   {JSON.stringify(selectedResult.requestSent || {}, null, 2)}
                 </pre>
               </div>
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <h4 style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>
                   Response Received
                 </h4>

@@ -276,7 +276,7 @@ export const TestSuitesPage: React.FC = () => {
           onAction={openCreateSuite}
         />
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: '340px 1fr', gap: '20px', alignItems: 'start' }}>
+        <div className="split-layout">
           {/* Suite List */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {suites.map((suite) => {
@@ -352,6 +352,7 @@ export const TestSuitesPage: React.FC = () => {
               border: '1px solid var(--border-color)',
               borderRadius: 'var(--radius-lg)',
               overflow: 'hidden',
+              minWidth: 0,
             }}
           >
             <div
@@ -441,7 +442,8 @@ export const TestSuitesPage: React.FC = () => {
                 />
               </div>
             ) : (
-              <table>
+              <div className="table-scroll">
+                <table>
                 <thead>
                   <tr>
                     <th>#</th>
@@ -498,7 +500,8 @@ export const TestSuitesPage: React.FC = () => {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+                </table>
+              </div>
             )}
           </div>
         </div>

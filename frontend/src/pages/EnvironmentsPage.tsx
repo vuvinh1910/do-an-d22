@@ -262,7 +262,7 @@ export const EnvironmentsPage: React.FC = () => {
           onAction={openCreateEnv}
         />
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: '340px 1fr', gap: '20px', alignItems: 'start' }}>
+        <div className="split-layout">
           {/* Environment list */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {environments.map((env) => {
@@ -295,7 +295,9 @@ export const EnvironmentsPage: React.FC = () => {
                   </div>
 
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '8px', borderTop: '1px solid var(--border-subtle)' }}>
-                    <span style={{ fontSize: '12px', color: 'var(--text-dim)' }}>{env.totalVariables} variables</span>
+                    <span style={{ fontSize: '12px', color: 'var(--text-dim)' }}>
+                      {env.totalVariables} {env.totalVariables === 1 ? 'variable' : 'variables'}
+                    </span>
                     <div style={{ display: 'flex', gap: '6px' }} onClick={(e) => e.stopPropagation()}>
                       {!env.isDefault && (
                         <button
@@ -334,6 +336,7 @@ export const EnvironmentsPage: React.FC = () => {
               border: '1px solid var(--border-color)',
               borderRadius: 'var(--radius-lg)',
               overflow: 'hidden',
+              minWidth: 0,
             }}
           >
             <div
@@ -410,7 +413,8 @@ export const EnvironmentsPage: React.FC = () => {
                 />
               </div>
             ) : (
-              <table>
+              <div className="table-scroll">
+                <table>
                 <thead>
                   <tr>
                     <th>Key</th>
@@ -458,7 +462,8 @@ export const EnvironmentsPage: React.FC = () => {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+                </table>
+              </div>
             )}
           </div>
         </div>
