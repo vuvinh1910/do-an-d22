@@ -40,7 +40,7 @@ export const Navbar: React.FC = () => {
           >
             <Layers color="var(--primary)" size={20} />
           </div>
-          <span style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text-main)', letterSpacing: '-0.01em' }}>
+          <span style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text-main)', letterSpacing: '-0.01em', whiteSpace: 'nowrap' }}>
             OpenAPI Testing Platform
           </span>
         </Link>
@@ -108,7 +108,7 @@ export const Navbar: React.FC = () => {
               >
                 <UserIcon size={16} color="var(--text-main)" />
               </div>
-              <span style={{ color: 'var(--text-main)', fontWeight: 500 }}>{user?.fullName || user?.email}</span>
+              <span style={{ color: 'var(--text-main)', fontWeight: 500, whiteSpace: 'nowrap' }}>{user?.fullName || user?.email}</span>
               {user?.role === 'ADMIN' && (
                 <span
                   style={{

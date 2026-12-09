@@ -178,13 +178,13 @@ export const AdminUsersPage: React.FC = () => {
           <LoadingSpinner message="Loading user accounts..." />
         ) : (
           <div className="table-scroll">
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+            <table style={{ width: '100%', minWidth: '760px', borderCollapse: 'collapse', fontSize: '13px' }}>
               <thead>
                 <tr style={{ backgroundColor: 'var(--bg-secondary)', borderBottom: '1px solid var(--border-color)', textAlign: 'left' }}>
                   <th style={{ padding: '12px 16px' }}>User</th>
-                  <th style={{ padding: '12px 16px' }}>System Role</th>
-                  <th style={{ padding: '12px 16px' }}>Account Status</th>
-                  <th style={{ padding: '12px 16px' }}>Created At</th>
+                  <th style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>System Role</th>
+                  <th style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>Account Status</th>
+                  <th style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>Created At</th>
                 </tr>
               </thead>
               <tbody>
@@ -248,7 +248,7 @@ export const AdminUsersPage: React.FC = () => {
                           </select>
                         </div>
                       </td>
-                      <td style={{ padding: '12px 16px', color: 'var(--text-muted)' }}>
+                      <td style={{ padding: '12px 16px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
                         {u.createdAt ? new Date(u.createdAt).toLocaleString() : '—'}
                       </td>
                     </tr>
