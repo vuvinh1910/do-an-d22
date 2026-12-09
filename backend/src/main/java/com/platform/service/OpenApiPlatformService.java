@@ -24,6 +24,7 @@ import com.platform.repository.TestSuiteRepository;
 import com.platform.repository.TestSuiteTestCaseRepository;
 import com.platform.testgenerator.TestCaseChainService;
 import com.platform.testgenerator.TestGeneratorService;
+import jakarta.persistence.EntityManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -31,8 +32,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -51,6 +54,7 @@ public class OpenApiPlatformService {
     private final TestCaseRepository testCaseRepository;
     private final TestSuiteRepository testSuiteRepository;
     private final TestSuiteTestCaseRepository suiteTestCaseRepository;
+    private final EntityManager entityManager;
 
     public OpenApiPlatformService(
             OpenApiImportService openApiImportService,
@@ -63,7 +67,8 @@ public class OpenApiPlatformService {
             ApiOperationRepository apiOperationRepository,
             TestCaseRepository testCaseRepository,
             TestSuiteRepository testSuiteRepository,
-            TestSuiteTestCaseRepository suiteTestCaseRepository
+            TestSuiteTestCaseRepository suiteTestCaseRepository,
+            EntityManager entityManager
     ) {
         this.openApiImportService = openApiImportService;
         this.testGeneratorService = testGeneratorService;
@@ -76,6 +81,7 @@ public class OpenApiPlatformService {
         this.testCaseRepository = testCaseRepository;
         this.testSuiteRepository = testSuiteRepository;
         this.suiteTestCaseRepository = suiteTestCaseRepository;
+        this.entityManager = entityManager;
     }
 
     @Transactional
@@ -133,7 +139,7 @@ public class OpenApiPlatformService {
         List<com.platform.testgenerator.TestCaseDto> generated =
                 testGeneratorService.generateCases(operationId, targetSuiteId, startOrder);
 
-        List<TestCaseDto> platformCases = syncGeneratedCases(spec.getProjectId(), targetSuiteId, generated);
+        List<TestCaseDto> platformCases = syncGeneratedCases(spec.getProjectId(), targetSuiteId, operationId, generated);
 
         return GenerateTestsResponse.builder()
                 .suiteId(targetSuiteId)
@@ -166,7 +172,7 @@ public class OpenApiPlatformService {
             try {
                 List<com.platform.testgenerator.TestCaseDto> generated =
                         testGeneratorService.generateCases(op.getId(), targetSuiteId, nextOrder);
-                List<TestCaseDto> synced = syncGeneratedCases(spec.getProjectId(), targetSuiteId, generated);
+                List<TestCaseDto> synced = syncGeneratedCases(spec.getProjectId(), targetSuiteId, op.getId(), generated);
                 allGenerated.addAll(synced);
                 nextOrder += generated.size();
             } catch (IllegalArgumentException ex) {
@@ -190,9 +196,37 @@ public class OpenApiPlatformService {
             throw new BadRequestException("A test chain requires at least two steps");
         }
 
-        for (ConfigureChainRequest.StepRequest step : request.getSteps()) {
-            testCaseService.getAccessibleTestCase(step.getTestCaseId(), userId);
+        if (request.getSuiteId() != null) {
+            testSuiteService.getAccessibleSuite(request.getSuiteId(), userId);
         }
+
+        Set<UUID> sharedSuiteIds = null;
+        for (ConfigureChainRequest.StepRequest step : request.getSteps()) {
+            TestCaseEntity accessible = testCaseService.getAccessibleTestCase(step.getTestCaseId(), userId);
+            if (request.getSuiteId() != null) {
+                boolean inSuite = request.getSuiteId().equals(accessible.getSuiteId())
+                        || suiteTestCaseRepository.existsBySuiteIdAndTestCaseId(request.getSuiteId(), step.getTestCaseId());
+                if (!inSuite) {
+                    throw new BadRequestException("TestCase " + step.getTestCaseId() + " does not belong to the specified TestSuite");
+                }
+            } else {
+                Set<UUID> stepSuites = new LinkedHashSet<>();
+                if (accessible.getSuiteId() != null) {
+                    stepSuites.add(accessible.getSuiteId());
+                }
+                suiteTestCaseRepository.findByTestCaseId(step.getTestCaseId())
+                        .forEach(join -> stepSuites.add(join.getSuiteId()));
+                if (sharedSuiteIds == null) {
+                    sharedSuiteIds = stepSuites;
+                } else {
+                    sharedSuiteIds.retainAll(stepSuites);
+                }
+            }
+        }
+
+        Set<UUID> suitesToReorder = request.getSuiteId() != null
+                ? Set.of(request.getSuiteId())
+                : (sharedSuiteIds != null ? sharedSuiteIds : Collections.emptySet());
 
         int firstOrderIndex = request.getFirstOrderIndex() != null ? request.getFirstOrderIndex() : 1;
 
@@ -215,12 +249,17 @@ public class OpenApiPlatformService {
         List<com.platform.testgenerator.TestCaseDto> updated =
                 testCaseChainService.configure(chainSteps, firstOrderIndex);
 
+        // Flush GeneratedTestCaseEntity updates and clear the persistence context so
+        // TestCaseEntity reloads fresh requestTemplate, extractionRules, and orderIndex from DB.
+        entityManager.flush();
+        entityManager.clear();
+
         List<TestCaseDto> results = new ArrayList<>(updated.size());
         for (com.platform.testgenerator.TestCaseDto dto : updated) {
             TestCaseEntity entity = testCaseRepository.findById(dto.id()).orElse(null);
             if (entity != null) {
-                if (entity.getSuiteId() != null) {
-                    suiteTestCaseRepository.findBySuiteIdAndTestCaseId(entity.getSuiteId(), entity.getId())
+                for (UUID targetSuiteId : suitesToReorder) {
+                    suiteTestCaseRepository.findBySuiteIdAndTestCaseId(targetSuiteId, entity.getId())
                             .ifPresent(join -> {
                                 join.setOrderIndex(dto.orderIndex());
                                 suiteTestCaseRepository.save(join);
@@ -267,8 +306,12 @@ public class OpenApiPlatformService {
     private List<TestCaseDto> syncGeneratedCases(
             UUID projectId,
             UUID targetSuiteId,
+            UUID operationId,
             List<com.platform.testgenerator.TestCaseDto> generated
     ) {
+        // Ensure GeneratedTestCaseEntity inserts are flushed before reading via platform TestCaseEntity
+        entityManager.flush();
+
         List<TestCaseDto> result = new ArrayList<>(generated.size());
         for (com.platform.testgenerator.TestCaseDto dto : generated) {
             if (targetSuiteId != null && !suiteTestCaseRepository.existsBySuiteIdAndTestCaseId(targetSuiteId, dto.id())) {
@@ -292,6 +335,7 @@ public class OpenApiPlatformService {
                         .id(dto.id())
                         .projectId(projectId)
                         .suiteId(targetSuiteId)
+                        .operationId(operationId)
                         .name(dto.name())
                         .testType(dto.testType().name())
                         .requestTemplate(dto.request())

@@ -239,7 +239,11 @@ class OpenApiToPlatformE2EIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(chainRequest)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.length()").value(2));
+                .andExpect(jsonPath("$.data.length()").value(2))
+                .andExpect(jsonPath("$.data[0].orderIndex").value(1))
+                .andExpect(jsonPath("$.data[0].extractionRules[0].variableName").value("createdUserId"))
+                .andExpect(jsonPath("$.data[1].orderIndex").value(2))
+                .andExpect(jsonPath("$.data[1].requestTemplate.pathParams.id").value("{{createdUserId}}"));
 
         // 6. Trigger TestRun and verify published RabbitMQ JobPayload matches Worker contract (Person 2)
         var runReq = TestRunCreateRequest.builder()

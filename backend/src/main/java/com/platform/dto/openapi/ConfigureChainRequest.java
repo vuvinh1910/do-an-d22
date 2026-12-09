@@ -18,6 +18,8 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ConfigureChainRequest {
+    private UUID suiteId;
+
     @Builder.Default
     private Integer firstOrderIndex = 1;
 

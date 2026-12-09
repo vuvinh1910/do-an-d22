@@ -2,6 +2,7 @@ package com.platform.service;
 
 import com.platform.dto.dashboard.DashboardMetricsResponse;
 import com.platform.entity.ProjectEntity;
+import com.platform.entity.TestRunEntity;
 import com.platform.repository.EnvironmentRepository;
 import com.platform.repository.TestCaseRepository;
 import com.platform.repository.TestResultRepository;
@@ -22,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -29,6 +31,8 @@ class DashboardServiceTest {
 
     @Mock
     private ProjectService projectService;
+    @Mock
+    private TestRunService testRunService;
     @Mock
     private TestCaseRepository testCaseRepository;
     @Mock
@@ -49,6 +53,7 @@ class DashboardServiceTest {
     void setUp() {
         dashboardService = new DashboardService(
                 projectService,
+                testRunService,
                 testCaseRepository,
                 testRunRepository,
                 testResultRepository,
@@ -62,7 +67,15 @@ class DashboardServiceTest {
     @Test
     void getDashboardMetrics_success() {
         ProjectEntity project = ProjectEntity.builder().id(projectId).name("Project").build();
+        TestRunEntity runningRun = TestRunEntity.builder()
+                .id(UUID.randomUUID())
+                .projectId(projectId)
+                .status("RUNNING")
+                .build();
+
         when(projectService.getAccessibleProject(projectId, userId)).thenReturn(project);
+        when(testRunRepository.findByProjectIdAndStatusIn(projectId, List.of("QUEUED", "RUNNING")))
+                .thenReturn(List.of(runningRun));
         when(testCaseRepository.countByProjectId(projectId)).thenReturn(50L);
         when(testRunRepository.countByProjectId(projectId)).thenReturn(10L);
         when(testRunRepository.sumPassedTestsByProjectId(projectId)).thenReturn(80L);
@@ -78,6 +91,7 @@ class DashboardServiceTest {
         DashboardMetricsResponse response = dashboardService.getDashboardMetrics(projectId, userId);
 
         assertNotNull(response);
+        verify(testRunService).syncRunStatus(runningRun);
         assertEquals(50L, response.getTotalTestCases());
         assertEquals(10L, response.getTotalRuns());
         assertEquals(80L, response.getPassedTests());

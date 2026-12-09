@@ -25,6 +25,7 @@ import java.util.stream.Collectors;
 public class DashboardService {
 
     private final ProjectService projectService;
+    private final TestRunService testRunService;
     private final TestCaseRepository testCaseRepository;
     private final TestRunRepository testRunRepository;
     private final TestResultRepository testResultRepository;
@@ -33,6 +34,7 @@ public class DashboardService {
 
     public DashboardService(
             ProjectService projectService,
+            TestRunService testRunService,
             TestCaseRepository testCaseRepository,
             TestRunRepository testRunRepository,
             TestResultRepository testResultRepository,
@@ -40,6 +42,7 @@ public class DashboardService {
             TestSuiteRepository testSuiteRepository
     ) {
         this.projectService = projectService;
+        this.testRunService = testRunService;
         this.testCaseRepository = testCaseRepository;
         this.testRunRepository = testRunRepository;
         this.testResultRepository = testResultRepository;
@@ -47,9 +50,16 @@ public class DashboardService {
         this.testSuiteRepository = testSuiteRepository;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public DashboardMetricsResponse getDashboardMetrics(UUID projectId, UUID userId) {
         projectService.getAccessibleProject(projectId, userId);
+
+        List<TestRunEntity> activeRuns = testRunRepository.findByProjectIdAndStatusIn(
+                projectId, List.of("QUEUED", "RUNNING")
+        );
+        for (TestRunEntity activeRun : activeRuns) {
+            testRunService.syncRunStatus(activeRun);
+        }
 
         long totalTestCases = testCaseRepository.countByProjectId(projectId);
         long totalRuns = testRunRepository.countByProjectId(projectId);

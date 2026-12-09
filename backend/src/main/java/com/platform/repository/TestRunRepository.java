@@ -16,6 +16,7 @@ public interface TestRunRepository extends JpaRepository<TestRunEntity, UUID> {
     List<TestRunEntity> findByProjectIdOrderByCreatedAtDesc(UUID projectId, Pageable pageable);
     List<TestRunEntity> findBySuiteIdOrderByCreatedAtDesc(UUID suiteId);
     List<TestRunEntity> findByProjectIdAndStatusOrderByCreatedAtDesc(UUID projectId, String status);
+    List<TestRunEntity> findByProjectIdAndStatusIn(UUID projectId, List<String> statuses);
 
     long countByProjectId(UUID projectId);
 
@@ -28,6 +29,6 @@ public interface TestRunRepository extends JpaRepository<TestRunEntity, UUID> {
     @Query("SELECT COALESCE(SUM(tr.failedTests), 0) FROM TestRunEntity tr WHERE tr.projectId = :projectId")
     long sumFailedTestsByProjectId(@Param("projectId") UUID projectId);
 
-    @Query("SELECT COALESCE(AVG(tr.durationMs), 0) FROM TestRunEntity tr WHERE tr.projectId = :projectId AND tr.status = 'COMPLETED'")
+    @Query("SELECT COALESCE(AVG(tr.durationMs), 0) FROM TestRunEntity tr WHERE tr.projectId = :projectId AND tr.status IN ('COMPLETED', 'FAILED') AND tr.durationMs > 0")
     double avgDurationMsByProjectId(@Param("projectId") UUID projectId);
 }

@@ -96,8 +96,9 @@ public class TestCaseChainService {
                     .orElseThrow(() -> new IllegalArgumentException("Unknown test case: " + step.testCaseId()));
             if (!testCases.isEmpty()) {
                 TestCaseEntity first = testCases.getFirst();
-                if (!Objects.equals(first.suiteId(), testCase.suiteId())
-                        || !Objects.equals(first.projectId(), testCase.projectId())) {
+                boolean conflictingSuites = first.suiteId() != null && testCase.suiteId() != null
+                        && !Objects.equals(first.suiteId(), testCase.suiteId());
+                if (conflictingSuites || !Objects.equals(first.projectId(), testCase.projectId())) {
                     throw new IllegalArgumentException("Chain steps must belong to the same project and suite");
                 }
             }

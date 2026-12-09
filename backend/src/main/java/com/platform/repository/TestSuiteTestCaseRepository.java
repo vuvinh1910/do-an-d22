@@ -11,6 +11,7 @@ import java.util.UUID;
 @Repository
 public interface TestSuiteTestCaseRepository extends JpaRepository<TestSuiteTestCaseEntity, UUID> {
     List<TestSuiteTestCaseEntity> findBySuiteIdOrderByOrderIndexAsc(UUID suiteId);
+    List<TestSuiteTestCaseEntity> findByTestCaseId(UUID testCaseId);
     Optional<TestSuiteTestCaseEntity> findBySuiteIdAndTestCaseId(UUID suiteId, UUID testCaseId);
     boolean existsBySuiteIdAndTestCaseId(UUID suiteId, UUID testCaseId);
     void deleteBySuiteIdAndTestCaseId(UUID suiteId, UUID testCaseId);

@@ -27,6 +27,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -107,6 +108,33 @@ class ReportServiceTest {
         assertEquals(8, report.getTotalPassed());
         assertEquals(2, report.getTotalFailed());
         assertEquals(80.0, report.getOverallPassRate());
+    }
+
+    @Test
+    void getProjectReport_syncsInFlightRunsBeforeAggregation() {
+        ProjectEntity project = ProjectEntity.builder().id(projectId).name("Main Project").build();
+        when(projectService.getAccessibleProject(projectId, userId)).thenReturn(project);
+
+        TestRunEntity runningRun = TestRunEntity.builder()
+                .id(runId)
+                .projectId(projectId)
+                .environmentId(envId)
+                .suiteId(suiteId)
+                .status("RUNNING")
+                .totalTests(5)
+                .passedTests(0)
+                .failedTests(0)
+                .durationMs(0L)
+                .createdAt(Instant.now())
+                .build();
+
+        when(testRunRepository.findByProjectIdOrderByCreatedAtDesc(projectId)).thenReturn(List.of(runningRun));
+        when(environmentRepository.findById(envId)).thenReturn(Optional.of(EnvironmentEntity.builder().id(envId).name("Dev").build()));
+        when(testSuiteRepository.findById(suiteId)).thenReturn(Optional.of(TestSuiteEntity.builder().id(suiteId).name("Smoke").build()));
+
+        reportService.getProjectReport(projectId, userId);
+
+        verify(testRunService).syncRunStatus(runningRun);
     }
 
     @Test

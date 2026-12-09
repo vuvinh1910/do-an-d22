@@ -65,7 +65,7 @@ public class ReportService {
         this.testCaseRepository = testCaseRepository;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public ProjectReportResponse getProjectReport(UUID projectId, UUID userId) {
         ProjectEntity project = projectService.getAccessibleProject(projectId, userId);
 
@@ -78,6 +78,9 @@ public class ReportService {
 
         List<TestRunResponse> runResponses = new ArrayList<>();
         for (TestRunEntity run : runs) {
+            if ("QUEUED".equals(run.getStatus()) || "RUNNING".equals(run.getStatus())) {
+                testRunService.syncRunStatus(run);
+            }
             totalPassed += run.getPassedTests() != null ? run.getPassedTests() : 0;
             totalFailed += run.getFailedTests() != null ? run.getFailedTests() : 0;
             totalTests += run.getTotalTests() != null ? run.getTotalTests() : 0;
