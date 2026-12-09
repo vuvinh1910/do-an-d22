@@ -17,6 +17,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -50,6 +51,7 @@ class TestCaseServiceTest {
                 .name("Old Name")
                 .testType("VALID")
                 .requestTemplate(JsonNodeFactory.instance.objectNode().put("method", "GET").put("path", "/old"))
+                .unchainedRequest(JsonNodeFactory.instance.objectNode().put("method", "GET").put("path", "/stale"))
                 .assertionRules(JsonNodeFactory.instance.arrayNode())
                 .isActive(true)
                 .build();
@@ -72,5 +74,6 @@ class TestCaseServiceTest {
         assertEquals("BOUNDARY", updated.getTestType());
         assertEquals("/new", updated.getRequestTemplate().path("path").asText());
         assertFalse(updated.getIsActive());
+        assertNull(existing.getUnchainedRequest());
     }
 }

@@ -56,7 +56,10 @@ public class EnvironmentVariableService {
 
     @Transactional(readOnly = true)
     public List<EnvironmentVariableResponse> getVariablesByEnvironment(UUID envId, UUID userId, boolean revealSecrets) {
-        environmentService.getAccessibleEnvironment(envId, userId);
+        EnvironmentEntity env = environmentService.getAccessibleEnvironment(envId, userId);
+        if (revealSecrets) {
+            projectService.requireWriteAccess(env.getProjectId(), userId);
+        }
         List<EnvironmentVariableEntity> vars = variableRepository.findByEnvironmentIdOrderByKeyAsc(envId);
         return vars.stream().map(v -> toResponse(v, revealSecrets)).collect(Collectors.toList());
     }

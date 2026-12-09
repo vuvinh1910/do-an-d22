@@ -20,6 +20,8 @@ public interface TestRunRepository extends JpaRepository<TestRunEntity, UUID> {
 
     long countByProjectId(UUID projectId);
 
+    boolean existsByEnvironmentId(UUID environmentId);
+
     @Query("SELECT COALESCE(SUM(tr.totalTests), 0) FROM TestRunEntity tr WHERE tr.projectId = :projectId")
     long sumTotalTestsByProjectId(@Param("projectId") UUID projectId);
 

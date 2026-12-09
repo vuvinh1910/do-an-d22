@@ -25,6 +25,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
@@ -129,5 +130,22 @@ class TestSuiteServiceTest {
 
         AddTestCaseToSuiteRequest request = new AddTestCaseToSuiteRequest(testCaseId, 1);
         assertThrows(BadRequestException.class, () -> testSuiteService.addTestCaseToSuite(suiteId, request, userId));
+    }
+
+    @Test
+    void removeTestCaseFromSuite_clearsJoinTableAndLegacySuiteId() {
+        TestSuiteEntity suite = TestSuiteEntity.builder().id(suiteId).projectId(projectId).name("Suite").build();
+        TestCaseEntity tc = TestCaseEntity.builder().id(testCaseId).projectId(projectId).suiteId(suiteId).name("TC1").build();
+
+        when(testSuiteRepository.findById(suiteId)).thenReturn(Optional.of(suite));
+        when(projectService.getAccessibleProject(projectId, userId)).thenReturn(ProjectEntity.builder().id(projectId).build());
+        when(suiteTestCaseRepository.existsBySuiteIdAndTestCaseId(suiteId, testCaseId)).thenReturn(true);
+        when(testCaseRepository.findById(testCaseId)).thenReturn(Optional.of(tc));
+
+        testSuiteService.removeTestCaseFromSuite(suiteId, testCaseId, userId);
+
+        verify(suiteTestCaseRepository).deleteBySuiteIdAndTestCaseId(suiteId, testCaseId);
+        verify(testCaseRepository).save(tc);
+        assertNull(tc.getSuiteId());
     }
 }

@@ -92,6 +92,7 @@ public class TestCaseService {
         }
         if (request.getRequestTemplate() != null) {
             entity.setRequestTemplate(request.getRequestTemplate());
+            entity.setUnchainedRequest(null);
         }
         if (request.getAssertionRules() != null) {
             entity.setAssertionRules(request.getAssertionRules());

@@ -4,9 +4,11 @@ import com.platform.dto.environment.EnvironmentRequest;
 import com.platform.dto.environment.EnvironmentResponse;
 import com.platform.entity.EnvironmentEntity;
 import com.platform.entity.ProjectEntity;
+import com.platform.exception.ConflictException;
 import com.platform.exception.ResourceNotFoundException;
 import com.platform.repository.EnvironmentRepository;
 import com.platform.repository.EnvironmentVariableRepository;
+import com.platform.repository.TestRunRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -33,6 +35,8 @@ class EnvironmentServiceTest {
     @Mock
     private EnvironmentVariableRepository variableRepository;
     @Mock
+    private TestRunRepository testRunRepository;
+    @Mock
     private ProjectService projectService;
 
     private EnvironmentService environmentService;
@@ -43,7 +47,7 @@ class EnvironmentServiceTest {
 
     @BeforeEach
     void setUp() {
-        environmentService = new EnvironmentService(environmentRepository, variableRepository, projectService);
+        environmentService = new EnvironmentService(environmentRepository, variableRepository, testRunRepository, projectService);
         userId = UUID.randomUUID();
         projectId = UUID.randomUUID();
         envId = UUID.randomUUID();
@@ -82,5 +86,16 @@ class EnvironmentServiceTest {
         when(environmentRepository.findById(envId)).thenReturn(Optional.empty());
 
         assertThrows(ResourceNotFoundException.class, () -> environmentService.getEnvironmentById(envId, userId));
+    }
+
+    @Test
+    void deleteEnvironment_referencedByTestRun_throwsConflict() {
+        EnvironmentEntity env = EnvironmentEntity.builder().id(envId).projectId(projectId).name("Dev").build();
+        when(environmentRepository.findById(envId)).thenReturn(Optional.of(env));
+        when(projectService.getAccessibleProject(projectId, userId))
+                .thenReturn(ProjectEntity.builder().id(projectId).build());
+        when(testRunRepository.existsByEnvironmentId(envId)).thenReturn(true);
+
+        assertThrows(ConflictException.class, () -> environmentService.deleteEnvironment(envId, userId));
     }
 }

@@ -208,7 +208,6 @@ public class TestRunService {
         TestRunEntity run = testRunRepository.findById(runId)
                 .orElseThrow(() -> new ResourceNotFoundException("TestRun not found with id: " + runId));
         projectService.getAccessibleProject(run.getProjectId(), userId);
-        projectService.requireWriteAccess(run.getProjectId(), userId);
 
         syncRunStatus(run);
         return toResponseWithLookups(run);

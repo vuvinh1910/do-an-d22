@@ -122,10 +122,21 @@ public class TestSuiteService {
     public void removeTestCaseFromSuite(UUID suiteId, UUID testCaseId, UUID userId) {
         TestSuiteEntity suite = getAccessibleSuite(suiteId, userId);
         projectService.requireWriteAccess(suite.getProjectId(), userId);
-        if (!suiteTestCaseRepository.existsBySuiteIdAndTestCaseId(suiteId, testCaseId)) {
+
+        boolean inJoinTable = suiteTestCaseRepository.existsBySuiteIdAndTestCaseId(suiteId, testCaseId);
+        TestCaseEntity testCase = testCaseRepository.findById(testCaseId).orElse(null);
+        boolean inLegacyColumn = testCase != null && suiteId.equals(testCase.getSuiteId());
+
+        if (!inJoinTable && !inLegacyColumn) {
             throw new ResourceNotFoundException("TestCase is not a member of this TestSuite");
         }
-        suiteTestCaseRepository.deleteBySuiteIdAndTestCaseId(suiteId, testCaseId);
+        if (inJoinTable) {
+            suiteTestCaseRepository.deleteBySuiteIdAndTestCaseId(suiteId, testCaseId);
+        }
+        if (inLegacyColumn) {
+            testCase.setSuiteId(null);
+            testCaseRepository.save(testCase);
+        }
     }
 
     @Transactional(readOnly = true)

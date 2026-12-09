@@ -34,6 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -302,5 +303,32 @@ class TestRunServiceTest {
 
         assertEquals(1, response.getTotalTests());
         verify(jobPublisher).publishJob(any());
+    }
+
+    @Test
+    void getTestRunById_allowsReadWithoutWriteAccess() {
+        TestRunEntity run = TestRunEntity.builder()
+                .id(runId)
+                .projectId(projectId)
+                .environmentId(envId)
+                .suiteId(suiteId)
+                .status("COMPLETED")
+                .totalTests(2)
+                .passedTests(2)
+                .failedTests(0)
+                .build();
+
+        when(testRunRepository.findById(runId)).thenReturn(Optional.of(run));
+        when(testResultRepository.findByTestRunIdOrderByCreatedAtAsc(runId)).thenReturn(Collections.emptyList());
+        when(projectRepository.findById(projectId)).thenReturn(Optional.of(ProjectEntity.builder().id(projectId).name("P").build()));
+        when(environmentRepository.findById(envId)).thenReturn(Optional.of(EnvironmentEntity.builder().id(envId).name("E").build()));
+        when(testSuiteRepository.findById(suiteId)).thenReturn(Optional.of(TestSuiteEntity.builder().id(suiteId).name("S").build()));
+
+        TestRunResponse response = testRunService.getTestRunById(runId, userId);
+
+        assertNotNull(response);
+        assertEquals(runId, response.getId());
+        verify(projectService).getAccessibleProject(projectId, userId);
+        verify(projectService, never()).requireWriteAccess(projectId, userId);
     }
 }

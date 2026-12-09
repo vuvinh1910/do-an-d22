@@ -3,9 +3,11 @@ package com.platform.service;
 import com.platform.dto.environment.EnvironmentRequest;
 import com.platform.dto.environment.EnvironmentResponse;
 import com.platform.entity.EnvironmentEntity;
+import com.platform.exception.ConflictException;
 import com.platform.exception.ResourceNotFoundException;
 import com.platform.repository.EnvironmentRepository;
 import com.platform.repository.EnvironmentVariableRepository;
+import com.platform.repository.TestRunRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,15 +20,18 @@ public class EnvironmentService {
 
     private final EnvironmentRepository environmentRepository;
     private final EnvironmentVariableRepository variableRepository;
+    private final TestRunRepository testRunRepository;
     private final ProjectService projectService;
 
     public EnvironmentService(
             EnvironmentRepository environmentRepository,
             EnvironmentVariableRepository variableRepository,
+            TestRunRepository testRunRepository,
             ProjectService projectService
     ) {
         this.environmentRepository = environmentRepository;
         this.variableRepository = variableRepository;
+        this.testRunRepository = testRunRepository;
         this.projectService = projectService;
     }
 
@@ -98,6 +103,9 @@ public class EnvironmentService {
     public void deleteEnvironment(UUID envId, UUID userId) {
         EnvironmentEntity env = getAccessibleEnvironment(envId, userId);
         projectService.requireWriteAccess(env.getProjectId(), userId);
+        if (testRunRepository.existsByEnvironmentId(envId)) {
+            throw new ConflictException("Cannot delete environment because it is referenced by existing test runs");
+        }
         variableRepository.deleteByEnvironmentId(envId);
         environmentRepository.delete(env);
     }
