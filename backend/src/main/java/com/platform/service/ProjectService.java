@@ -81,6 +81,7 @@ public class ProjectService {
     @Transactional
     public ProjectResponse updateProject(UUID projectId, ProjectRequest request, UUID userId) {
         ProjectEntity project = getAccessibleProject(projectId, userId);
+        requireWriteAccess(projectId, userId);
 
         project.setName(request.getName().trim());
         if (request.getDescription() != null) {
@@ -109,6 +110,23 @@ public class ProjectService {
             throw new ForbiddenException("You do not have access to project with id: " + projectId);
         }
         return project;
+    }
+
+    /**
+     * Enforces that the user has write permissions (OWNER, ADMIN, or MEMBER) on the project.
+     * Users with the VIEWER role are restricted to read-only access.
+     */
+    public void requireWriteAccess(UUID projectId, UUID userId) {
+        ProjectEntity project = getAccessibleProject(projectId, userId);
+        if (project.getCreatedBy() != null && project.getCreatedBy().equals(userId)) {
+            return;
+        }
+        String role = projectMemberRepository.findByProjectIdAndUserId(projectId, userId)
+                .map(ProjectMemberEntity::getRole)
+                .orElse("VIEWER");
+        if ("VIEWER".equalsIgnoreCase(role)) {
+            throw new ForbiddenException("Viewers have read-only access to this project");
+        }
     }
 
     private ProjectResponse toResponse(ProjectEntity entity) {

@@ -21,18 +21,22 @@ public class EnvironmentVariableService {
 
     private final EnvironmentVariableRepository variableRepository;
     private final EnvironmentService environmentService;
+    private final ProjectService projectService;
 
     public EnvironmentVariableService(
             EnvironmentVariableRepository variableRepository,
-            EnvironmentService environmentService
+            EnvironmentService environmentService,
+            ProjectService projectService
     ) {
         this.variableRepository = variableRepository;
         this.environmentService = environmentService;
+        this.projectService = projectService;
     }
 
     @Transactional
     public EnvironmentVariableResponse createVariable(UUID envId, EnvironmentVariableRequest request, UUID userId) {
-        environmentService.getAccessibleEnvironment(envId, userId);
+        EnvironmentEntity env = environmentService.getAccessibleEnvironment(envId, userId);
+        projectService.requireWriteAccess(env.getProjectId(), userId);
 
         String key = request.getKey().trim();
         if (variableRepository.existsByEnvironmentIdAndKey(envId, key)) {
@@ -60,6 +64,8 @@ public class EnvironmentVariableService {
     @Transactional
     public EnvironmentVariableResponse updateVariable(UUID varId, EnvironmentVariableRequest request, UUID userId) {
         EnvironmentVariableEntity variable = getAccessibleVariable(varId, userId);
+        EnvironmentEntity env = environmentService.getAccessibleEnvironment(variable.getEnvironmentId(), userId);
+        projectService.requireWriteAccess(env.getProjectId(), userId);
 
         String newKey = request.getKey().trim();
         if (!variable.getKey().equalsIgnoreCase(newKey) &&
@@ -83,6 +89,8 @@ public class EnvironmentVariableService {
     @Transactional
     public void deleteVariable(UUID varId, UUID userId) {
         EnvironmentVariableEntity variable = getAccessibleVariable(varId, userId);
+        EnvironmentEntity env = environmentService.getAccessibleEnvironment(variable.getEnvironmentId(), userId);
+        projectService.requireWriteAccess(env.getProjectId(), userId);
         variableRepository.delete(variable);
     }
 

@@ -30,10 +30,16 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -42,6 +48,11 @@ import java.util.UUID;
 public class OpenApiPlatformService {
 
     private static final Logger log = LoggerFactory.getLogger(OpenApiPlatformService.class);
+    private static final int MAX_REMOTE_SPEC_BYTES = 5 * 1024 * 1024;
+    private final HttpClient httpClient = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(10))
+            .followRedirects(HttpClient.Redirect.NORMAL)
+            .build();
 
     private final OpenApiImportService openApiImportService;
     private final TestGeneratorService testGeneratorService;
@@ -87,6 +98,7 @@ public class OpenApiPlatformService {
     @Transactional
     public ImportSpecResponse importSpec(UUID projectId, String filename, String rawContent, UUID userId) {
         projectService.getAccessibleProject(projectId, userId);
+        projectService.requireWriteAccess(projectId, userId);
 
         OpenApiImportService.ImportResult imported = openApiImportService.importSpec(projectId, filename, rawContent);
         ApiSpec spec = imported.spec();
@@ -125,12 +137,67 @@ public class OpenApiPlatformService {
     }
 
     @Transactional
+    public ImportSpecResponse importSpecFromUrl(UUID projectId, String specUrl, UUID userId) {
+        projectService.getAccessibleProject(projectId, userId);
+        projectService.requireWriteAccess(projectId, userId);
+
+        URI uri;
+        try {
+            uri = URI.create(specUrl == null ? "" : specUrl.trim());
+        } catch (IllegalArgumentException ex) {
+            throw new BadRequestException("Invalid OpenAPI spec URL: " + ex.getMessage());
+        }
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+        if (!("http".equals(scheme) || "https".equals(scheme)) || uri.getHost() == null || uri.getHost().isBlank()) {
+            throw new BadRequestException("OpenAPI spec URL must be a valid HTTP or HTTPS URL");
+        }
+
+        HttpResponse<String> response;
+        try {
+            HttpRequest httpReq = HttpRequest.newBuilder()
+                    .uri(uri)
+                    .timeout(Duration.ofSeconds(15))
+                    .header("Accept", "application/json, application/yaml, text/yaml, */*")
+                    .GET()
+                    .build();
+            response = httpClient.send(httpReq, HttpResponse.BodyHandlers.ofString());
+        } catch (Exception ex) {
+            throw new BadRequestException("Failed to fetch OpenAPI spec from URL: " + ex.getMessage());
+        }
+
+        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            throw new BadRequestException("Remote OpenAPI URL returned HTTP " + response.statusCode());
+        }
+        String body = response.body();
+        if (body == null || body.isBlank()) {
+            throw new BadRequestException("Remote OpenAPI URL returned an empty response");
+        }
+        if (body.length() > MAX_REMOTE_SPEC_BYTES) {
+            throw new BadRequestException("Remote OpenAPI spec exceeds maximum allowed size (5 MB)");
+        }
+
+        String trimmed = body.trim();
+        String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase(Locale.ROOT);
+        String filename;
+        if (path.endsWith(".yaml") || path.endsWith(".yml")) {
+            filename = "remote-spec.yaml";
+        } else if (path.endsWith(".json") || trimmed.startsWith("{")) {
+            filename = "remote-spec.json";
+        } else {
+            filename = "remote-spec.yaml";
+        }
+
+        return importSpec(projectId, filename, body, userId);
+    }
+
+    @Transactional
     public GenerateTestsResponse generateTestsForOperation(UUID operationId, GenerateTestsRequest request, UUID userId) {
         ApiOperationEntity operation = apiOperationRepository.findById(operationId)
                 .orElseThrow(() -> new ResourceNotFoundException("API Operation not found with id: " + operationId));
         ApiSpecEntity spec = apiSpecRepository.findById(operation.getSpecId())
                 .orElseThrow(() -> new ResourceNotFoundException("API Spec not found with id: " + operation.getSpecId()));
         projectService.getAccessibleProject(spec.getProjectId(), userId);
+        projectService.requireWriteAccess(spec.getProjectId(), userId);
 
         TestSuiteEntity targetSuite = resolveTargetSuite(spec.getProjectId(), request, userId);
         UUID targetSuiteId = targetSuite != null ? targetSuite.getId() : null;
@@ -155,6 +222,7 @@ public class OpenApiPlatformService {
         ApiSpecEntity spec = apiSpecRepository.findById(specId)
                 .orElseThrow(() -> new ResourceNotFoundException("API Spec not found with id: " + specId));
         projectService.getAccessibleProject(spec.getProjectId(), userId);
+        projectService.requireWriteAccess(spec.getProjectId(), userId);
 
         List<ApiOperationEntity> operations = apiOperationRepository.findBySpecId(specId);
         if (operations.isEmpty()) {
@@ -203,6 +271,9 @@ public class OpenApiPlatformService {
         Set<UUID> sharedSuiteIds = null;
         for (ConfigureChainRequest.StepRequest step : request.getSteps()) {
             TestCaseEntity accessible = testCaseService.getAccessibleTestCase(step.getTestCaseId(), userId);
+            if (accessible.getProjectId() != null) {
+                projectService.requireWriteAccess(accessible.getProjectId(), userId);
+            }
             if (request.getSuiteId() != null) {
                 boolean inSuite = request.getSuiteId().equals(accessible.getSuiteId())
                         || suiteTestCaseRepository.existsBySuiteIdAndTestCaseId(request.getSuiteId(), step.getTestCaseId());

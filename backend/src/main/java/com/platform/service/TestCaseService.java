@@ -34,6 +34,7 @@ public class TestCaseService {
     @Transactional
     public TestCaseDto createTestCase(UUID projectId, CreateTestCaseRequest request, UUID userId) {
         projectService.getAccessibleProject(projectId, userId);
+        projectService.requireWriteAccess(projectId, userId);
 
         TestCaseEntity entity = TestCaseEntity.builder()
                 .projectId(projectId)
@@ -77,8 +78,44 @@ public class TestCaseService {
     }
 
     @Transactional
+    public TestCaseDto updateTestCase(UUID testCaseId, CreateTestCaseRequest request, UUID userId) {
+        TestCaseEntity entity = getAccessibleTestCase(testCaseId, userId);
+        if (entity.getProjectId() != null) {
+            projectService.requireWriteAccess(entity.getProjectId(), userId);
+        }
+
+        if (request.getName() != null && !request.getName().isBlank()) {
+            entity.setName(request.getName().trim());
+        }
+        if (request.getTestType() != null && !request.getTestType().isBlank()) {
+            entity.setTestType(request.getTestType().trim().toUpperCase());
+        }
+        if (request.getRequestTemplate() != null) {
+            entity.setRequestTemplate(request.getRequestTemplate());
+        }
+        if (request.getAssertionRules() != null) {
+            entity.setAssertionRules(request.getAssertionRules());
+        }
+        if (request.getExtractionRules() != null) {
+            entity.setExtractionRules(request.getExtractionRules());
+        }
+        if (request.getOrderIndex() != null) {
+            entity.setOrderIndex(request.getOrderIndex());
+        }
+        if (request.getIsActive() != null) {
+            entity.setIsActive(request.getIsActive());
+        }
+
+        TestCaseEntity saved = testCaseRepository.save(entity);
+        return toDto(saved);
+    }
+
+    @Transactional
     public void deleteTestCase(UUID testCaseId, UUID userId) {
         TestCaseEntity entity = getAccessibleTestCase(testCaseId, userId);
+        if (entity.getProjectId() != null) {
+            projectService.requireWriteAccess(entity.getProjectId(), userId);
+        }
         testCaseRepository.delete(entity);
     }
 

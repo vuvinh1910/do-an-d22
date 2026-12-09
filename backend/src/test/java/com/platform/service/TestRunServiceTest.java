@@ -257,4 +257,50 @@ class TestRunServiceTest {
         assertEquals(newRunId, response.getId());
         verify(jobPublisher).publishJob(any());
     }
+
+    @Test
+    void createAndTriggerTestRun_filtersInactiveTestCases() {
+        TestRunCreateRequest request = TestRunCreateRequest.builder()
+                .projectId(projectId)
+                .suiteId(suiteId)
+                .environmentId(envId)
+                .build();
+
+        ProjectEntity project = ProjectEntity.builder().id(projectId).name("Main Project").build();
+        EnvironmentEntity env = EnvironmentEntity.builder().id(envId).projectId(projectId).name("Dev").baseUrl("http://localhost:8080").build();
+        TestSuiteEntity suite = TestSuiteEntity.builder().id(suiteId).projectId(projectId).name("Smoke").build();
+
+        TestCaseDto activeCase = TestCaseDto.builder()
+                .id(UUID.randomUUID())
+                .name("Active GET")
+                .testType("VALID")
+                .isActive(true)
+                .requestTemplate(JsonNodeFactory.instance.objectNode().put("method", "GET").put("path", "/ok"))
+                .assertionRules(JsonNodeFactory.instance.arrayNode())
+                .build();
+        TestCaseDto disabledCase = TestCaseDto.builder()
+                .id(UUID.randomUUID())
+                .name("Disabled GET")
+                .testType("VALID")
+                .isActive(false)
+                .requestTemplate(JsonNodeFactory.instance.objectNode().put("method", "GET").put("path", "/skip"))
+                .assertionRules(JsonNodeFactory.instance.arrayNode())
+                .build();
+
+        when(projectService.getAccessibleProject(projectId, userId)).thenReturn(project);
+        when(environmentService.getAccessibleEnvironment(envId, userId)).thenReturn(env);
+        when(testSuiteService.getAccessibleSuite(suiteId, userId)).thenReturn(suite);
+        when(testSuiteService.getTestCasesInSuite(suiteId, userId)).thenReturn(List.of(activeCase, disabledCase));
+        when(variableService.getRawVariablesMap(envId)).thenReturn(Map.of());
+        when(testRunRepository.save(any(TestRunEntity.class))).thenAnswer(inv -> {
+            TestRunEntity e = inv.getArgument(0);
+            if (e.getId() == null) e.setId(runId);
+            return e;
+        });
+
+        TestRunResponse response = testRunService.createAndTriggerTestRun(request, userId);
+
+        assertEquals(1, response.getTotalTests());
+        verify(jobPublisher).publishJob(any());
+    }
 }

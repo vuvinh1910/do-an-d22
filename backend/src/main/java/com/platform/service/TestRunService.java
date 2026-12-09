@@ -82,8 +82,9 @@ public class TestRunService {
 
     @Transactional
     public TestRunResponse createAndTriggerTestRun(TestRunCreateRequest request, UUID userId) {
-        // 1. Validate project access
+        // 1. Validate project access & write permission
         ProjectEntity project = projectService.getAccessibleProject(request.getProjectId(), userId);
+        projectService.requireWriteAccess(project.getId(), userId);
 
         // 2. Validate environment
         EnvironmentEntity environment = environmentService.getAccessibleEnvironment(request.getEnvironmentId(), userId);
@@ -97,10 +98,16 @@ public class TestRunService {
             throw new BadRequestException("TestSuite does not belong to the selected project");
         }
 
-        // 4. Retrieve test cases in suite
-        List<TestCaseDto> testCases = testSuiteService.getTestCasesInSuite(request.getSuiteId(), userId);
-        if (testCases.isEmpty()) {
+        // 4. Retrieve active test cases in suite
+        List<TestCaseDto> allCases = testSuiteService.getTestCasesInSuite(request.getSuiteId(), userId);
+        if (allCases.isEmpty()) {
             throw new BadRequestException("Cannot run an empty TestSuite. Please add at least one test case.");
+        }
+        List<TestCaseDto> testCases = allCases.stream()
+                .filter(tc -> !Boolean.FALSE.equals(tc.getIsActive()))
+                .collect(Collectors.toList());
+        if (testCases.isEmpty()) {
+            throw new BadRequestException("Cannot run TestSuite: all test cases are currently disabled (inactive).");
         }
 
         // 5. Create TestRun record (status = QUEUED)
@@ -201,6 +208,7 @@ public class TestRunService {
         TestRunEntity run = testRunRepository.findById(runId)
                 .orElseThrow(() -> new ResourceNotFoundException("TestRun not found with id: " + runId));
         projectService.getAccessibleProject(run.getProjectId(), userId);
+        projectService.requireWriteAccess(run.getProjectId(), userId);
 
         syncRunStatus(run);
         return toResponseWithLookups(run);
@@ -211,6 +219,7 @@ public class TestRunService {
         TestRunEntity run = testRunRepository.findById(runId)
                 .orElseThrow(() -> new ResourceNotFoundException("TestRun not found with id: " + runId));
         projectService.getAccessibleProject(run.getProjectId(), userId);
+        projectService.requireWriteAccess(run.getProjectId(), userId);
 
         if ("COMPLETED".equals(run.getStatus()) || "FAILED".equals(run.getStatus())) {
             throw new BadRequestException("Cannot cancel an already finished test run");
@@ -230,6 +239,7 @@ public class TestRunService {
         TestRunEntity existingRun = testRunRepository.findById(runId)
                 .orElseThrow(() -> new ResourceNotFoundException("TestRun not found with id: " + runId));
         projectService.getAccessibleProject(existingRun.getProjectId(), userId);
+        projectService.requireWriteAccess(existingRun.getProjectId(), userId);
 
         if (existingRun.getSuiteId() == null) {
             throw new BadRequestException("Cannot rerun a test run without an associated TestSuite");

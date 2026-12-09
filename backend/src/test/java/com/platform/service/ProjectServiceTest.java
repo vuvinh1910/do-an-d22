@@ -3,6 +3,7 @@ package com.platform.service;
 import com.platform.dto.project.ProjectRequest;
 import com.platform.dto.project.ProjectResponse;
 import com.platform.entity.ProjectEntity;
+import com.platform.entity.ProjectMemberEntity;
 import com.platform.exception.ForbiddenException;
 import com.platform.exception.ResourceNotFoundException;
 import com.platform.repository.EnvironmentRepository;
@@ -132,5 +133,28 @@ class ProjectServiceTest {
         when(projectRepository.isAccessibleByUser(projectId, userId)).thenReturn(false);
 
         assertThrows(ForbiddenException.class, () -> projectService.getProjectById(projectId, userId));
+    }
+
+    @Test
+    void requireWriteAccess_blocksViewerAndAllowsMember() {
+        UUID ownerId = UUID.randomUUID();
+        UUID viewerId = UUID.randomUUID();
+        UUID memberId = UUID.randomUUID();
+        ProjectEntity entity = ProjectEntity.builder()
+                .id(projectId)
+                .name("RBAC Project")
+                .createdBy(ownerId)
+                .build();
+
+        when(projectRepository.findById(projectId)).thenReturn(Optional.of(entity));
+        when(projectRepository.isAccessibleByUser(projectId, viewerId)).thenReturn(true);
+        when(projectRepository.isAccessibleByUser(projectId, memberId)).thenReturn(true);
+        when(projectMemberRepository.findByProjectIdAndUserId(projectId, viewerId))
+                .thenReturn(Optional.of(ProjectMemberEntity.builder().role("VIEWER").build()));
+        when(projectMemberRepository.findByProjectIdAndUserId(projectId, memberId))
+                .thenReturn(Optional.of(ProjectMemberEntity.builder().role("MEMBER").build()));
+
+        assertThrows(ForbiddenException.class, () -> projectService.requireWriteAccess(projectId, viewerId));
+        projectService.requireWriteAccess(projectId, memberId);
     }
 }

@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -49,6 +50,16 @@ public class TestCaseController {
         UUID userId = SecurityUtils.getCurrentUserId();
         TestCaseDto testCase = testCaseService.getTestCaseById(id, userId);
         return ResponseEntity.ok(ApiResponse.ok(testCase));
+    }
+
+    @PutMapping("/api/test-cases/{id}")
+    public ResponseEntity<ApiResponse<TestCaseDto>> updateTestCase(
+            @PathVariable UUID id,
+            @Valid @RequestBody CreateTestCaseRequest request
+    ) {
+        UUID userId = SecurityUtils.getCurrentUserId();
+        TestCaseDto updated = testCaseService.updateTestCase(id, request, userId);
+        return ResponseEntity.ok(ApiResponse.ok("TestCase updated successfully", updated));
     }
 
     @DeleteMapping("/api/test-cases/{id}")

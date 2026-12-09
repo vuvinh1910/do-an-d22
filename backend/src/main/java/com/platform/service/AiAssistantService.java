@@ -118,6 +118,7 @@ public class AiAssistantService {
         ApiSpecEntity spec = apiSpecRepository.findById(operation.getSpecId())
                 .orElseThrow(() -> new ResourceNotFoundException("API Spec not found with id: " + operation.getSpecId()));
         projectService.getAccessibleProject(spec.getProjectId(), userId);
+        projectService.requireWriteAccess(spec.getProjectId(), userId);
 
         String promptContext = request != null && request.getPromptContext() != null
                 ? request.getPromptContext().trim()
@@ -188,6 +189,7 @@ public class AiAssistantService {
                 .orElseThrow(() -> new ResourceNotFoundException("AI Suggestion not found with id: " + suggestionId));
         UUID projectId = resolveProjectId(suggestion);
         projectService.getAccessibleProject(projectId, userId);
+        projectService.requireWriteAccess(projectId, userId);
 
         if (!"PENDING".equalsIgnoreCase(suggestion.getStatus())) {
             throw new BadRequestException("AI Suggestion has already been reviewed (status=" + suggestion.getStatus() + ")");
@@ -270,6 +272,7 @@ public class AiAssistantService {
                 .orElseThrow(() -> new ResourceNotFoundException("AI Suggestion not found with id: " + suggestionId));
         UUID projectId = resolveProjectId(suggestion);
         projectService.getAccessibleProject(projectId, userId);
+        projectService.requireWriteAccess(projectId, userId);
 
         if (!"PENDING".equalsIgnoreCase(suggestion.getStatus())) {
             throw new BadRequestException("AI Suggestion has already been reviewed (status=" + suggestion.getStatus() + ")");

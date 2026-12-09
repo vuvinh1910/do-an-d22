@@ -43,6 +43,7 @@ public class TestSuiteService {
     @Transactional
     public TestSuiteResponse createSuite(UUID projectId, TestSuiteRequest request, UUID userId) {
         projectService.getAccessibleProject(projectId, userId);
+        projectService.requireWriteAccess(projectId, userId);
 
         TestSuiteEntity suite = TestSuiteEntity.builder()
                 .projectId(projectId)
@@ -70,6 +71,7 @@ public class TestSuiteService {
     @Transactional
     public TestSuiteResponse updateSuite(UUID suiteId, TestSuiteRequest request, UUID userId) {
         TestSuiteEntity suite = getAccessibleSuite(suiteId, userId);
+        projectService.requireWriteAccess(suite.getProjectId(), userId);
 
         suite.setName(request.getName().trim());
         if (request.getDescription() != null) {
@@ -83,6 +85,7 @@ public class TestSuiteService {
     @Transactional
     public void deleteSuite(UUID suiteId, UUID userId) {
         TestSuiteEntity suite = getAccessibleSuite(suiteId, userId);
+        projectService.requireWriteAccess(suite.getProjectId(), userId);
         suiteTestCaseRepository.deleteBySuiteId(suiteId);
         testSuiteRepository.delete(suite);
     }
@@ -90,6 +93,7 @@ public class TestSuiteService {
     @Transactional
     public void addTestCaseToSuite(UUID suiteId, AddTestCaseToSuiteRequest request, UUID userId) {
         TestSuiteEntity suite = getAccessibleSuite(suiteId, userId);
+        projectService.requireWriteAccess(suite.getProjectId(), userId);
 
         TestCaseEntity testCase = testCaseRepository.findById(request.getTestCaseId())
                 .orElseThrow(() -> new ResourceNotFoundException("TestCase not found with id: " + request.getTestCaseId()));
@@ -116,7 +120,8 @@ public class TestSuiteService {
 
     @Transactional
     public void removeTestCaseFromSuite(UUID suiteId, UUID testCaseId, UUID userId) {
-        getAccessibleSuite(suiteId, userId);
+        TestSuiteEntity suite = getAccessibleSuite(suiteId, userId);
+        projectService.requireWriteAccess(suite.getProjectId(), userId);
         if (!suiteTestCaseRepository.existsBySuiteIdAndTestCaseId(suiteId, testCaseId)) {
             throw new ResourceNotFoundException("TestCase is not a member of this TestSuite");
         }

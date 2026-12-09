@@ -33,6 +33,7 @@ public class EnvironmentService {
     @Transactional
     public EnvironmentResponse createEnvironment(UUID projectId, EnvironmentRequest request, UUID userId) {
         projectService.getAccessibleProject(projectId, userId);
+        projectService.requireWriteAccess(projectId, userId);
 
         if (Boolean.TRUE.equals(request.getIsDefault())) {
             environmentRepository.findByProjectIdAndIsDefaultTrue(projectId)
@@ -70,6 +71,7 @@ public class EnvironmentService {
     @Transactional
     public EnvironmentResponse updateEnvironment(UUID envId, EnvironmentRequest request, UUID userId) {
         EnvironmentEntity env = getAccessibleEnvironment(envId, userId);
+        projectService.requireWriteAccess(env.getProjectId(), userId);
 
         if (Boolean.TRUE.equals(request.getIsDefault()) && !Boolean.TRUE.equals(env.getIsDefault())) {
             environmentRepository.findByProjectIdAndIsDefaultTrue(env.getProjectId())
@@ -95,6 +97,7 @@ public class EnvironmentService {
     @Transactional
     public void deleteEnvironment(UUID envId, UUID userId) {
         EnvironmentEntity env = getAccessibleEnvironment(envId, userId);
+        projectService.requireWriteAccess(env.getProjectId(), userId);
         variableRepository.deleteByEnvironmentId(envId);
         environmentRepository.delete(env);
     }

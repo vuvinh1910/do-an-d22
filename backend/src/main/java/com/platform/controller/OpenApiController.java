@@ -6,6 +6,7 @@ import com.platform.dto.openapi.GenerateTestsRequest;
 import com.platform.dto.openapi.GenerateTestsResponse;
 import com.platform.dto.openapi.ImportSpecRequest;
 import com.platform.dto.openapi.ImportSpecResponse;
+import com.platform.dto.openapi.ImportSpecUrlRequest;
 import com.platform.dto.testcase.TestCaseDto;
 import com.platform.exception.BadRequestException;
 import com.platform.security.SecurityUtils;
@@ -66,6 +67,17 @@ public class OpenApiController {
                 projectId, file.getOriginalFilename(), content, userId);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.ok("OpenAPI spec file imported successfully", response));
+    }
+
+    @PostMapping("/api/projects/{projectId}/specs/import-url")
+    public ResponseEntity<ApiResponse<ImportSpecResponse>> importSpecFromUrl(
+            @PathVariable UUID projectId,
+            @Valid @RequestBody ImportSpecUrlRequest request
+    ) {
+        UUID userId = SecurityUtils.getCurrentUserId();
+        ImportSpecResponse response = openApiPlatformService.importSpecFromUrl(projectId, request.getUrl(), userId);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.ok("OpenAPI spec imported from URL successfully", response));
     }
 
     @PostMapping("/api/operations/{operationId}/generate-tests")
