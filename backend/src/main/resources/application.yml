@@ -52,3 +52,7 @@ app:
     routing-key:
       execution: test.execution.key
       result: test.result.key
+  ai:
+    api-url: ${AI_API_URL:}
+    api-key: ${AI_API_KEY:}
+    model: ${AI_MODEL:gpt-4o-mini}
