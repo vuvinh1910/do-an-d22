@@ -16,4 +16,13 @@ export const authApi = {
     const res = await api.get<ApiResponse<User>>('/auth/me');
     return res.data.data;
   },
+
+  updateProfile: async (fullName: string): Promise<User> => {
+    const res = await api.put<ApiResponse<User>>('/auth/me', { fullName });
+    return res.data.data;
+  },
+
+  changePassword: async (currentPassword: string, newPassword: string): Promise<void> => {
+    await api.post('/auth/change-password', { currentPassword, newPassword });
+  },
 };

@@ -105,11 +105,14 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({ForbiddenException.class, AccessDeniedException.class})
     public ResponseEntity<ErrorResponse> handleForbidden(Exception ex, HttpServletRequest request) {
         log.warn("Forbidden access: {}", ex.getMessage());
+        String msg = (ex instanceof ForbiddenException && ex.getMessage() != null && !ex.getMessage().isBlank())
+                ? ex.getMessage()
+                : "Access denied: You do not have permission to access this resource";
         ErrorResponse errorResponse = ErrorResponse.builder()
                 .timestamp(LocalDateTime.now())
                 .status(HttpStatus.FORBIDDEN.value())
                 .error("FORBIDDEN")
-                .message("Access denied: You do not have permission to access this resource")
+                .message(msg)
                 .path(request.getRequestURI())
                 .build();
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(errorResponse);

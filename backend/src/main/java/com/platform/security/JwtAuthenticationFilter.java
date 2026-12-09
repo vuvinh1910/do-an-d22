@@ -39,6 +39,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             UUID userId = tokenProvider.getUserIdFromToken(jwt);
             UserDetails userDetails = userDetailsService.loadUserById(userId);
 
+            if (!userDetails.isEnabled() || !userDetails.isAccountNonLocked()) {
+                response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                response.setContentType("application/json");
+                response.getWriter().write("{\"status\":403,\"error\":\"FORBIDDEN\",\"message\":\"Account is locked or disabled. Please contact an administrator.\"}");
+                return;
+            }
+
             UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                     userDetails,
                     null,

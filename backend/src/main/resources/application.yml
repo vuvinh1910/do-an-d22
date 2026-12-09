@@ -56,3 +56,9 @@ app:
     api-url: ${AI_API_URL:}
     api-key: ${AI_API_KEY:}
     model: ${AI_MODEL:gpt-4o-mini}
+  bootstrap:
+    admin:
+      enabled: ${BOOTSTRAP_ADMIN_ENABLED:true}
+      email: ${BOOTSTRAP_ADMIN_EMAIL:admin@openapi-test.local}
+      password: ${BOOTSTRAP_ADMIN_PASSWORD:Admin123!}
+      full-name: ${BOOTSTRAP_ADMIN_NAME:System Administrator}

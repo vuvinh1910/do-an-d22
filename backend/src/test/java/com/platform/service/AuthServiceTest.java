@@ -1,11 +1,15 @@
 package com.platform.service;
 
 import com.platform.dto.auth.AuthResponse;
+import com.platform.dto.auth.ChangePasswordRequest;
 import com.platform.dto.auth.LoginRequest;
 import com.platform.dto.auth.RegisterRequest;
+import com.platform.dto.auth.UpdateProfileRequest;
 import com.platform.dto.auth.UserDto;
 import com.platform.entity.UserEntity;
+import com.platform.exception.BadRequestException;
 import com.platform.exception.ConflictException;
+import com.platform.exception.ForbiddenException;
 import com.platform.exception.UnauthorizedException;
 import com.platform.repository.UserRepository;
 import com.platform.security.JwtTokenProvider;
@@ -107,5 +111,75 @@ class AuthServiceTest {
         when(passwordEncoder.matches("wrong_pass", "encoded_pass")).thenReturn(false);
 
         assertThrows(UnauthorizedException.class, () -> authService.login(request));
+    }
+
+    @Test
+    void login_lockedAccountThrowsForbidden() {
+        LoginRequest request = new LoginRequest("locked@example.com", "password123");
+        UserEntity user = UserEntity.builder()
+                .id(UUID.randomUUID())
+                .email("locked@example.com")
+                .passwordHash("encoded_pass")
+                .role("USER")
+                .status("LOCKED")
+                .build();
+
+        when(userRepository.findByEmail("locked@example.com")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("password123", "encoded_pass")).thenReturn(true);
+
+        assertThrows(ForbiddenException.class, () -> authService.login(request));
+    }
+
+    @Test
+    void login_disabledAccountThrowsForbidden() {
+        LoginRequest request = new LoginRequest("disabled@example.com", "password123");
+        UserEntity user = UserEntity.builder()
+                .id(UUID.randomUUID())
+                .email("disabled@example.com")
+                .passwordHash("encoded_pass")
+                .role("USER")
+                .status("DISABLED")
+                .build();
+
+        when(userRepository.findByEmail("disabled@example.com")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("password123", "encoded_pass")).thenReturn(true);
+
+        assertThrows(ForbiddenException.class, () -> authService.login(request));
+    }
+
+    @Test
+    void updateProfile_success() {
+        UUID userId = UUID.randomUUID();
+        UserEntity user = UserEntity.builder()
+                .id(userId)
+                .email("test@example.com")
+                .fullName("Old Name")
+                .role("USER")
+                .status("ACTIVE")
+                .build();
+
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(userRepository.save(any(UserEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        UserDto updated = authService.updateProfile(userId, new UpdateProfileRequest("New Full Name"));
+
+        assertEquals("New Full Name", updated.getFullName());
+        assertEquals("ACTIVE", updated.getStatus());
+    }
+
+    @Test
+    void changePassword_wrongCurrentPasswordThrowsBadRequest() {
+        UUID userId = UUID.randomUUID();
+        UserEntity user = UserEntity.builder()
+                .id(userId)
+                .email("test@example.com")
+                .passwordHash("encoded_old")
+                .build();
+
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("wrong", "encoded_old")).thenReturn(false);
+
+        assertThrows(BadRequestException.class,
+                () -> authService.changePassword(userId, new ChangePasswordRequest("wrong", "newPass123")));
     }
 }

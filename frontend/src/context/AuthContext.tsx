@@ -9,6 +9,7 @@ interface AuthContextType {
   loading: boolean;
   login: (email: string, pass: string) => Promise<void>;
   register: (email: string, pass: string, name: string) => Promise<void>;
+  refreshUser: () => Promise<void>;
   logout: () => void;
 }
 
@@ -56,6 +57,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.setItem('user', JSON.stringify(res.user));
   };
 
+  const refreshUser = async () => {
+    const currentUser = await authApi.getMe();
+    setUser(currentUser);
+    localStorage.setItem('user', JSON.stringify(currentUser));
+  };
+
   const logout = () => {
     setToken(null);
     setUser(null);
@@ -72,6 +79,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         loading,
         login,
         register,
+        refreshUser,
         logout,
       }}
     >

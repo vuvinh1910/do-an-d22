@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Layers, LogOut, User as UserIcon, FolderGit2 } from 'lucide-react';
+import { Layers, LogOut, User as UserIcon, FolderGit2, Shield } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 export const Navbar: React.FC = () => {
@@ -64,6 +64,25 @@ export const Navbar: React.FC = () => {
               <FolderGit2 size={16} />
               <span>Projects</span>
             </Link>
+            {user?.role === 'ADMIN' && (
+              <Link
+                to="/admin/users"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  fontSize: '13px',
+                  fontWeight: 500,
+                  color: '#818cf8',
+                  padding: '6px 12px',
+                  borderRadius: 'var(--radius)',
+                  textDecoration: 'none',
+                }}
+              >
+                <Shield size={16} />
+                <span>Users</span>
+              </Link>
+            )}
           </nav>
         )}
       </div>
@@ -71,7 +90,11 @@ export const Navbar: React.FC = () => {
       <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
         {isAuthenticated ? (
           <>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', fontSize: '13px' }}>
+            <Link
+              to="/account"
+              title="Account & Security"
+              style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', fontSize: '13px', textDecoration: 'none' }}
+            >
               <div
                 style={{
                   width: '28px',
@@ -86,7 +109,21 @@ export const Navbar: React.FC = () => {
                 <UserIcon size={16} color="var(--text-main)" />
               </div>
               <span style={{ color: 'var(--text-main)', fontWeight: 500 }}>{user?.fullName || user?.email}</span>
-            </div>
+              {user?.role === 'ADMIN' && (
+                <span
+                  style={{
+                    fontSize: '10px',
+                    fontWeight: 700,
+                    padding: '2px 6px',
+                    borderRadius: '999px',
+                    backgroundColor: 'rgba(99, 102, 241, 0.2)',
+                    color: '#818cf8',
+                  }}
+                >
+                  ADMIN
+                </span>
+              )}
+            </Link>
 
             <button
               onClick={handleLogout}

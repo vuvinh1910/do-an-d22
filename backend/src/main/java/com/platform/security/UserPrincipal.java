@@ -17,13 +17,19 @@ public class UserPrincipal implements UserDetails {
     private final String email;
     private final String password;
     private final String fullName;
+    private final String status;
     private final Collection<? extends GrantedAuthority> authorities;
 
     public UserPrincipal(UUID id, String email, String password, String fullName, Collection<? extends GrantedAuthority> authorities) {
+        this(id, email, password, fullName, "ACTIVE", authorities);
+    }
+
+    public UserPrincipal(UUID id, String email, String password, String fullName, String status, Collection<? extends GrantedAuthority> authorities) {
         this.id = id;
         this.email = email;
         this.password = password;
         this.fullName = fullName;
+        this.status = status != null ? status : "ACTIVE";
         this.authorities = authorities;
     }
 
@@ -34,6 +40,7 @@ public class UserPrincipal implements UserDetails {
                 user.getEmail(),
                 user.getPasswordHash(),
                 user.getFullName(),
+                user.getStatus() != null ? user.getStatus() : "ACTIVE",
                 Collections.singletonList(authority)
         );
     }
@@ -50,7 +57,7 @@ public class UserPrincipal implements UserDetails {
 
     @Override
     public boolean isAccountNonLocked() {
-        return true;
+        return !"LOCKED".equalsIgnoreCase(status);
     }
 
     @Override
@@ -60,6 +67,6 @@ public class UserPrincipal implements UserDetails {
 
     @Override
     public boolean isEnabled() {
-        return true;
+        return "ACTIVE".equalsIgnoreCase(status);
     }
 }

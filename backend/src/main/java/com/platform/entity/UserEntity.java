@@ -41,6 +41,10 @@ public class UserEntity {
     @Builder.Default
     private String role = "USER";
 
+    @Column(length = 30, nullable = false)
+    @Builder.Default
+    private String status = "ACTIVE";
+
     @Column(name = "created_at", updatable = false)
     private Instant createdAt;
 
@@ -49,6 +53,12 @@ public class UserEntity {
 
     @PrePersist
     public void onPrePersist() {
+        if (role == null || role.isBlank()) {
+            role = "USER";
+        }
+        if (status == null || status.isBlank()) {
+            status = "ACTIVE";
+        }
         if (createdAt == null) {
             createdAt = Instant.now();
         }

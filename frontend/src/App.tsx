@@ -17,6 +17,8 @@ import { TestCasesPage } from './pages/TestCasesPage';
 import { TestRunsPage } from './pages/TestRunsPage';
 import { TestRunDetailPage } from './pages/TestRunDetailPage';
 import { ReportsPage } from './pages/ReportsPage';
+import { AccountPage } from './pages/AccountPage';
+import { AdminUsersPage } from './pages/AdminUsersPage';
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isAuthenticated, loading } = useAuth();
@@ -71,6 +73,24 @@ export default function App() {
                   element={
                     <ProtectedRoute>
                       <ProjectsPage />
+                    </ProtectedRoute>
+                  }
+                />
+
+                <Route
+                  path="/account"
+                  element={
+                    <ProtectedRoute>
+                      <AccountPage />
+                    </ProtectedRoute>
+                  }
+                />
+
+                <Route
+                  path="/admin/users"
+                  element={
+                    <ProtectedRoute>
+                      <AdminUsersPage />
                     </ProtectedRoute>
                   }
                 />

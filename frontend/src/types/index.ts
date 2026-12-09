@@ -7,11 +7,15 @@ export interface ApiResponse<T> {
 }
 
 // User & Auth
+export type AccountStatus = 'ACTIVE' | 'LOCKED' | 'DISABLED';
+
 export interface User {
   id: string;
   email: string;
   fullName: string;
   role: string;
+  status?: AccountStatus | string;
+  createdAt?: string;
 }
 
 export interface AuthResponse {
