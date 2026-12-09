@@ -1,8 +1,6 @@
-version: '3.8'
-
 services:
   # -------------------------------------------------------------
-  # PostgreSQL Database
+  # PostgreSQL 16 Database
   # -------------------------------------------------------------
   postgres:
     image: postgres:16-alpine
@@ -20,10 +18,10 @@ services:
       test: ["CMD-SHELL", "pg_isready -U postgres -d openapi_testing_db"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
 
   # -------------------------------------------------------------
-  # RabbitMQ Message Broker with Management UI
+  # RabbitMQ 3.13 Message Broker with Management UI
   # -------------------------------------------------------------
   rabbitmq:
     image: rabbitmq:3.13-management-alpine
@@ -41,53 +39,103 @@ services:
       test: ["CMD", "rabbitmq-diagnostics", "check_port_connectivity"]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
 
   # -------------------------------------------------------------
-  # Services will be uncommented as modules are implemented:
+  # Sample Target REST API (Port 8088, with Swagger /v3/api-docs)
   # -------------------------------------------------------------
-  # backend:
-  #   build:
-  #     context: ./backend
-  #     dockerfile: Dockerfile
-  #   container_name: openapi-test-backend
-  #   depends_on:
-  #     postgres:
-  #       condition: service_healthy
-  #     rabbitmq:
-  #       condition: service_healthy
-  #   ports:
-  #     - "8080:8080"
-  #   environment:
-  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/openapi_testing_db
-  #     SPRING_RABBITMQ_HOST: rabbitmq
+  sample-api:
+    build:
+      context: .
+      dockerfile: sample-api/Dockerfile
+    container_name: openapi-sample-api
+    restart: unless-stopped
+    ports:
+      - "8088:8088"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8088/v3/api-docs >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
-  # worker:
-  #   build:
-  #     context: ./worker
-  #     dockerfile: Dockerfile
-  #   container_name: openapi-test-worker
-  #   depends_on:
-  #     rabbitmq:
-  #       condition: service_healthy
-  #   environment:
-  #     SPRING_RABBITMQ_HOST: rabbitmq
+  # -------------------------------------------------------------
+  # Platform Backend (OpenAPI Parser, Test Generator, Platform API, AI)
+  # -------------------------------------------------------------
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: openapi-test-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/openapi_testing_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgrespassword
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: rabbitmq
+      SPRING_RABBITMQ_PASSWORD: rabbitmqpassword
+      JWT_SECRET: ${JWT_SECRET:-404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
+      AI_API_URL: ${AI_API_URL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-gpt-4o-mini}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/api/health >/dev/null 2>&1 || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
-  # frontend:
-  #   build:
-  #     context: ./frontend
-  #     dockerfile: Dockerfile
-  #   container_name: openapi-test-frontend
-  #   ports:
-  #     - "3000:80"
+  # -------------------------------------------------------------
+  # Test Execution Worker (RabbitMQ Consumer, HTTP Runner, Assertion Engine)
+  # -------------------------------------------------------------
+  worker:
+    build:
+      context: .
+      dockerfile: worker/Dockerfile
+    container_name: openapi-test-worker
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    ports:
+      - "8081:8081"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/openapi_testing_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgrespassword
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: rabbitmq
+      SPRING_RABBITMQ_PASSWORD: rabbitmqpassword
+      WORKER_REDACTION_MODE: ${WORKER_REDACTION_MODE:-SENSITIVE_ONLY}
 
-  # sample-api:
-  #   build:
-  #     context: ./sample-api
-  #     dockerfile: Dockerfile
-  #   container_name: openapi-sample-api
-  #   ports:
-  #     - "8088:8088"
+  # -------------------------------------------------------------
+  # React + TypeScript Frontend (Nginx on Port 3000 -> 80)
+  # -------------------------------------------------------------
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: openapi-test-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_started
+    ports:
+      - "3000:80"
 
 volumes:
   postgres_data:
