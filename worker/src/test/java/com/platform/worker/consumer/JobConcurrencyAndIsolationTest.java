@@ -98,15 +98,10 @@ class JobConcurrencyAndIsolationTest {
         var jobB = new TestExecutionJob(UUID.randomUUID(), runIdB, UUID.randomUUID(), envB, null, List.of(tcB));
 
         // Execute concurrently
-        var futureA = CompletableFuture.supplyAsync(() -> consumer.handleTestExecutionJob(jobA));
-        var futureB = CompletableFuture.supplyAsync(() -> consumer.handleTestExecutionJob(jobB));
+        var futureA = CompletableFuture.runAsync(() -> consumer.handleTestExecutionJob(jobA));
+        var futureB = CompletableFuture.runAsync(() -> consumer.handleTestExecutionJob(jobB));
 
         CompletableFuture.allOf(futureA, futureB).join();
-
-        var resultA = futureA.get();
-        var resultB = futureB.get();
-        assertEquals(1, resultA.size());
-        assertEquals(1, resultB.size());
 
         // Assert both tokens were sent without collision
         assertTrue(capturedAuthHeaders.contains("Bearer token-AAA"));

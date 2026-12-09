@@ -31,9 +31,15 @@ class JobConsumerTest {
         var id = UUID.randomUUID();
         when(service.executeJob(job)).thenReturn(List.of(id));
 
-        var result = consumer.handleTestExecutionJob(job);
-        assertEquals(List.of(id), result);
+        consumer.handleTestExecutionJob(job);
         verify(service, times(1)).executeJob(job);
+    }
+
+    @Test
+    void rabbitListenerMethodReturnsVoidForOneWayAmqpConsumption() throws NoSuchMethodException {
+        var method = JobConsumer.class.getMethod("handleTestExecutionJob", TestExecutionJob.class);
+        assertEquals(void.class, method.getReturnType(),
+                "@RabbitListener without @SendTo or reply-to must return void to prevent AMQP ReplyTo exceptions");
     }
 
     @Test

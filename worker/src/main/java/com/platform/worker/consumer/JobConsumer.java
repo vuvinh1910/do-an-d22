@@ -23,7 +23,7 @@ public class JobConsumer {
     }
 
     @RabbitListener(queues = "${app.rabbitmq.queue.execution:test.execution.queue}")
-    public List<UUID> handleTestExecutionJob(TestExecutionJob job) {
+    public void handleTestExecutionJob(TestExecutionJob job) {
         if (job == null) {
             log.error("Received null TestExecutionJob payload");
             throw new AmqpRejectAndDontRequeueException("Payload is null");
@@ -34,7 +34,6 @@ public class JobConsumer {
                     job.jobId(), job.testRunId(), job.testCases().size());
             List<UUID> resultIds = jobExecutionService.executeJob(job);
             log.info("Completed TestExecutionJob: jobId={}, savedResults={}", job.jobId(), resultIds.size());
-            return resultIds;
         } catch (IllegalArgumentException | IllegalStateException e) {
             log.error("Invalid job payload or unrecoverable state: {}", e.getMessage());
             throw new AmqpRejectAndDontRequeueException("Invalid job payload: " + e.getMessage(), e);

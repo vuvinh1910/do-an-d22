@@ -135,8 +135,7 @@ class JobConsumerIntegrationTest {
         var settings = new TestExecutionJob.Settings(5000L, 0, 1, true);
         var job = new TestExecutionJob(UUID.randomUUID(), runId, UUID.randomUUID(), env, settings, List.of(tc1, tc2));
 
-        List<UUID> savedIds = consumer.handleTestExecutionJob(job);
-        assertEquals(2, savedIds.size());
+        consumer.handleTestExecutionJob(job);
 
         // Verify HTTP requests made to loopback server
         assertEquals(List.of("POST /api/v1/users", "GET /api/v1/users/1001"), receivedRequests);
@@ -189,8 +188,7 @@ class JobConsumerIntegrationTest {
         var settings = new TestExecutionJob.Settings(5000L, 0, 1, true); // stopOnFirstFailure = true
         var job = new TestExecutionJob(UUID.randomUUID(), runId, UUID.randomUUID(), env, settings, List.of(tc1, tc2));
 
-        List<UUID> savedIds = consumer.handleTestExecutionJob(job);
-        assertEquals(2, savedIds.size());
+        consumer.handleTestExecutionJob(job);
 
         // Only first request was made to server
         assertEquals(List.of("GET /api/v1/fail"), receivedRequests);
