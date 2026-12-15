@@ -15,6 +15,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -78,6 +79,13 @@ public class OpenApiController {
         ImportSpecResponse response = openApiPlatformService.importSpecFromUrl(projectId, request.getUrl(), userId);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.ok("OpenAPI spec imported from URL successfully", response));
+    }
+
+    @DeleteMapping("/api/specs/{specId}")
+    public ResponseEntity<ApiResponse<Void>> deleteSpec(@PathVariable UUID specId) {
+        UUID userId = SecurityUtils.getCurrentUserId();
+        openApiPlatformService.deleteSpec(specId, userId);
+        return ResponseEntity.ok(ApiResponse.ok("OpenAPI spec deleted successfully", null));
     }
 
     @PostMapping("/api/operations/{operationId}/generate-tests")

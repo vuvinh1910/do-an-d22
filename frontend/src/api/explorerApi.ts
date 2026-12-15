@@ -51,6 +51,10 @@ export const explorerApi = {
     return res.data.data;
   },
 
+  deleteSpec: async (specId: string): Promise<void> => {
+    await api.delete(`/specs/${specId}`);
+  },
+
   generateTestsForOperation: async (
     operationId: string,
     payload: GenerateTestsRequest

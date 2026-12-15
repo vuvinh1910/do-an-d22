@@ -9,6 +9,7 @@ import {
   FolderPlus,
   Layers,
   Globe,
+  Trash2,
 } from 'lucide-react';
 import { explorerApi } from '../api/explorerApi';
 import { suiteApi } from '../api/suiteApi';
@@ -238,6 +239,10 @@ export const ApiSpecsPage: React.FC = () => {
   // Inspect operation modal
   const [inspectOp, setInspectOp] = useState<ApiOperation | null>(null);
 
+  // Delete spec confirmation modal
+  const [specToDelete, setSpecToDelete] = useState<ApiSpec | null>(null);
+  const [deletingSpec, setDeletingSpec] = useState(false);
+
   const loadSpecsAndSuites = async (selectId?: string) => {
     if (!projectId) return;
     setLoading(true);
@@ -251,7 +256,13 @@ export const ApiSpecsPage: React.FC = () => {
       if (suitesData.length > 0 && !selectedSuiteId) {
         setSelectedSuiteId(suitesData[0].id);
       }
-      const nextSpecId = selectId || selectedSpecId || (specsData.length > 0 ? specsData[0].id : '');
+      const candidateId = selectId ?? selectedSpecId;
+      const nextSpecId =
+        candidateId && specsData.some((s) => s.id === candidateId)
+          ? candidateId
+          : specsData.length > 0
+            ? specsData[0].id
+            : '';
       setSelectedSpecId(nextSpecId);
       if (nextSpecId) {
         const ops = await explorerApi.getOperationsBySpec(nextSpecId);
@@ -363,6 +374,23 @@ export const ApiSpecsPage: React.FC = () => {
     }
   };
 
+  const handleDeleteSpec = async () => {
+    if (!specToDelete) return;
+    setDeletingSpec(true);
+    try {
+      await explorerApi.deleteSpec(specToDelete.id);
+      showToast(`Deleted "${specToDelete.title}" and its associated operations & test cases`, 'success');
+      const deletedId = specToDelete.id;
+      setSpecToDelete(null);
+      const fallbackId = selectedSpecId === deletedId ? '' : selectedSpecId;
+      await loadSpecsAndSuites(fallbackId);
+    } catch (err: any) {
+      showToast(err.response?.data?.message || 'Failed to delete OpenAPI spec', 'error');
+    } finally {
+      setDeletingSpec(false);
+    }
+  };
+
   if (loading) return <LoadingSpinner message="Loading OpenAPI specifications..." />;
 
   const selectedSpec = specs.find((s) => s.id === selectedSpecId) || null;
@@ -417,9 +445,17 @@ export const ApiSpecsPage: React.FC = () => {
             {specs.map((spec) => {
               const active = spec.id === selectedSpecId;
               return (
-                <button
+                <div
                   key={spec.id}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => handleSelectSpec(spec.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleSelectSpec(spec.id);
+                    }
+                  }}
                   style={{
                     textAlign: 'left',
                     padding: '12px',
@@ -430,17 +466,40 @@ export const ApiSpecsPage: React.FC = () => {
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '6px',
+                    cursor: 'pointer',
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ fontWeight: 600, fontSize: '14px' }}>{spec.title}</span>
-                    <Badge variant="neutral">{spec.format}</Badge>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+                    <span style={{ fontWeight: 600, fontSize: '14px', flex: 1 }}>{spec.title}</span>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                      <Badge variant="neutral">{spec.format}</Badge>
+                      <button
+                        type="button"
+                        title={`Delete "${spec.title}"`}
+                        aria-label={`Delete ${spec.title}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSpecToDelete(spec);
+                        }}
+                        style={{
+                          padding: '4px',
+                          borderRadius: '6px',
+                          backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                          color: '#f87171',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
                   </div>
                   <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
                     v{spec.version || '1.0'} • {spec.operationCount} endpoints
                   </div>
                   <div style={{ fontSize: '11px', color: 'var(--text-dim)' }}>{formatDateTime(spec.createdAt)}</div>
-                </button>
+                </div>
               );
             })}
           </div>
@@ -455,22 +514,41 @@ export const ApiSpecsPage: React.FC = () => {
                     {operations.length} parsed operations ready for automated test generation
                   </p>
                 </div>
-                <button
-                  onClick={() => openGenerateModal('spec', selectedSpec.id, selectedSpec.title)}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    padding: '9px 16px',
-                    backgroundColor: 'var(--success)',
-                    color: '#fff',
-                    borderRadius: 'var(--radius)',
-                    fontSize: '13px',
-                    fontWeight: 600,
-                  }}
-                >
-                  <Sparkles size={15} /> Generate All Tests
-                </button>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <button
+                    onClick={() => openGenerateModal('spec', selectedSpec.id, selectedSpec.title)}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      padding: '9px 16px',
+                      backgroundColor: 'var(--success)',
+                      color: '#fff',
+                      borderRadius: 'var(--radius)',
+                      fontSize: '13px',
+                      fontWeight: 600,
+                    }}
+                  >
+                    <Sparkles size={15} /> Generate All Tests
+                  </button>
+                  <button
+                    onClick={() => setSpecToDelete(selectedSpec)}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '9px 14px',
+                      backgroundColor: 'rgba(239, 68, 68, 0.14)',
+                      color: '#f87171',
+                      border: '1px solid rgba(239, 68, 68, 0.3)',
+                      borderRadius: 'var(--radius)',
+                      fontSize: '13px',
+                      fontWeight: 600,
+                    }}
+                  >
+                    <Trash2 size={15} /> Delete Spec
+                  </button>
+                </div>
               </div>
             )}
 
@@ -807,6 +885,65 @@ export const ApiSpecsPage: React.FC = () => {
             <div>
               <h4 style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '6px' }}>Responses Schema</h4>
               <pre style={{ maxHeight: '220px' }}>{JSON.stringify(inspectOp.responsesSchema || {}, null, 2)}</pre>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Delete Spec Confirmation Modal */}
+      <Modal
+        isOpen={!!specToDelete}
+        onClose={() => !deletingSpec && setSpecToDelete(null)}
+        title="Delete OpenAPI Specification"
+        maxWidth="480px"
+      >
+        {specToDelete && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <p style={{ fontSize: '14px', lineHeight: 1.5 }}>
+              Are you sure you want to delete <strong>{specToDelete.title}</strong> ({specToDelete.operationCount} endpoints)?
+            </p>
+            <div
+              style={{
+                padding: '12px 14px',
+                borderRadius: 'var(--radius)',
+                backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                border: '1px solid rgba(239, 68, 68, 0.25)',
+                fontSize: '13px',
+                color: '#fca5a5',
+                lineHeight: 1.5,
+              }}
+            >
+              This will permanently remove all parsed endpoints, auto-generated test cases, suite memberships, and AI suggestions linked to this spec. Past Test Run execution history will be preserved.
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+              <button
+                type="button"
+                disabled={deletingSpec}
+                onClick={() => setSpecToDelete(null)}
+                style={{
+                  padding: '8px 16px',
+                  backgroundColor: 'rgba(255,255,255,0.06)',
+                  color: 'var(--text-main)',
+                  borderRadius: 'var(--radius)',
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingSpec}
+                onClick={handleDeleteSpec}
+                style={{
+                  padding: '8px 18px',
+                  backgroundColor: '#ef4444',
+                  color: '#fff',
+                  borderRadius: 'var(--radius)',
+                  fontWeight: 600,
+                  opacity: deletingSpec ? 0.6 : 1,
+                }}
+              >
+                {deletingSpec ? 'Deleting...' : 'Delete Spec'}
+              </button>
             </div>
           </div>
         )}

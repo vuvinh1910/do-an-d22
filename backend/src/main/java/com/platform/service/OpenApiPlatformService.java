@@ -17,9 +17,11 @@ import com.platform.exception.ResourceNotFoundException;
 import com.platform.openapi.ApiOperation;
 import com.platform.openapi.ApiSpec;
 import com.platform.openapi.OpenApiImportService;
+import com.platform.repository.AiSuggestionRepository;
 import com.platform.repository.ApiOperationRepository;
 import com.platform.repository.ApiSpecRepository;
 import com.platform.repository.TestCaseRepository;
+import com.platform.repository.TestResultRepository;
 import com.platform.repository.TestSuiteRepository;
 import com.platform.repository.TestSuiteTestCaseRepository;
 import com.platform.testgenerator.TestCaseChainService;
@@ -65,6 +67,8 @@ public class OpenApiPlatformService {
     private final TestCaseRepository testCaseRepository;
     private final TestSuiteRepository testSuiteRepository;
     private final TestSuiteTestCaseRepository suiteTestCaseRepository;
+    private final AiSuggestionRepository aiSuggestionRepository;
+    private final TestResultRepository testResultRepository;
     private final EntityManager entityManager;
 
     public OpenApiPlatformService(
@@ -79,6 +83,8 @@ public class OpenApiPlatformService {
             TestCaseRepository testCaseRepository,
             TestSuiteRepository testSuiteRepository,
             TestSuiteTestCaseRepository suiteTestCaseRepository,
+            AiSuggestionRepository aiSuggestionRepository,
+            TestResultRepository testResultRepository,
             EntityManager entityManager
     ) {
         this.openApiImportService = openApiImportService;
@@ -92,6 +98,8 @@ public class OpenApiPlatformService {
         this.testCaseRepository = testCaseRepository;
         this.testSuiteRepository = testSuiteRepository;
         this.suiteTestCaseRepository = suiteTestCaseRepository;
+        this.aiSuggestionRepository = aiSuggestionRepository;
+        this.testResultRepository = testResultRepository;
         this.entityManager = entityManager;
     }
 
@@ -188,6 +196,35 @@ public class OpenApiPlatformService {
         }
 
         return importSpec(projectId, filename, body, userId);
+    }
+
+    @Transactional
+    public void deleteSpec(UUID specId, UUID userId) {
+        ApiSpecEntity spec = apiSpecRepository.findById(specId)
+                .orElseThrow(() -> new ResourceNotFoundException("API Spec not found with id: " + specId));
+        projectService.getAccessibleProject(spec.getProjectId(), userId);
+        projectService.requireWriteAccess(spec.getProjectId(), userId);
+
+        List<ApiOperationEntity> operations = apiOperationRepository.findBySpecId(specId);
+        if (!operations.isEmpty()) {
+            List<UUID> operationIds = operations.stream().map(ApiOperationEntity::getId).toList();
+            aiSuggestionRepository.deleteByOperationIdIn(operationIds);
+
+            List<TestCaseEntity> testCases = testCaseRepository.findByOperationIdIn(operationIds);
+            if (!testCases.isEmpty()) {
+                List<UUID> testCaseIds = testCases.stream().map(TestCaseEntity::getId).toList();
+                testResultRepository.clearTestCaseReference(testCaseIds);
+                suiteTestCaseRepository.deleteByTestCaseIdIn(testCaseIds);
+                testCaseRepository.deleteAll(testCases);
+                entityManager.flush();
+            }
+
+            apiOperationRepository.deleteAll(operations);
+            entityManager.flush();
+        }
+
+        apiSpecRepository.delete(spec);
+        entityManager.flush();
     }
 
     @Transactional
