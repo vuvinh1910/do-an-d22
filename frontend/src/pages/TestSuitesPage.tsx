@@ -646,166 +646,174 @@ export const TestSuitesPage: React.FC = () => {
                   </div>
                 </div>
 
-                {showChainFlow && (
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                      overflowX: 'auto',
-                      padding: '6px 2px 10px',
-                    }}
-                  >
-                    {suiteCases.map((tc, idx) => {
-                      const ex = chainAnalysis.extractionsByCaseId[tc.id] || [];
-                      const cons = chainAnalysis.consumptionsByCaseId[tc.id] || [];
-                      const isLinked = ex.length > 0 || cons.some((c) => c.producerStepIndex !== null);
-                      const highlighted = isCaseHighlighted(tc.id);
-                      const nextTc = suiteCases[idx + 1];
-                      const nextCons = nextTc ? chainAnalysis.consumptionsByCaseId[nextTc.id] || [] : [];
-                      const carriedVars = nextCons.filter((c) => c.producerStepIndex !== null);
+                {showChainFlow && (() => {
+                  const chainedNodes = suiteCases
+                    .map((tc, idx) => ({
+                      tc,
+                      stepNum: idx + 1,
+                      ex: chainAnalysis.extractionsByCaseId[tc.id] || [],
+                      cons: (chainAnalysis.consumptionsByCaseId[tc.id] || []).filter(
+                        (c) => c.producerStepIndex !== null
+                      ),
+                    }))
+                    .filter(({ ex, cons }) => ex.length > 0 || cons.length > 0);
 
-                      return (
-                        <React.Fragment key={tc.id}>
-                          <div
-                            className="chain-node"
-                            onClick={() => setViewingCase(tc)}
-                            title="Bấm để xem chi tiết bước này"
-                            style={{
-                              minWidth: '185px',
-                              maxWidth: '215px',
-                              flexShrink: 0,
-                              padding: '10px 12px',
-                              borderRadius: '10px',
-                              cursor: 'pointer',
-                              backgroundColor: highlighted
-                                ? 'rgba(99, 102, 241, 0.22)'
-                                : isLinked
-                                  ? 'rgba(17, 28, 51, 0.9)'
-                                  : 'rgba(14, 23, 42, 0.55)',
-                              border: `1.5px solid ${
-                                highlighted
-                                  ? '#818cf8'
-                                  : ex.length > 0
-                                    ? 'rgba(16, 185, 129, 0.55)'
-                                    : cons.some((c) => c.producerStepIndex !== null)
-                                      ? 'rgba(6, 182, 212, 0.55)'
-                                      : 'var(--border-color)'
-                              }`,
-                              boxShadow: highlighted ? '0 0 14px rgba(99, 102, 241, 0.35)' : 'none',
-                              display: 'flex',
-                              flexDirection: 'column',
-                              gap: '6px',
-                            }}
-                          >
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
-                              <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-dim)' }}>
-                                STEP #{idx + 1}
-                              </span>
-                              <Badge method={tc.requestTemplate?.method || 'GET'}>
-                                {tc.requestTemplate?.method || 'GET'}
-                              </Badge>
-                            </div>
-                            <code
-                              style={{
-                                fontSize: '11px',
-                                color: 'var(--text-main)',
-                                whiteSpace: 'nowrap',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                              }}
-                            >
-                              {tc.requestTemplate?.path || '/'}
-                            </code>
+                  return (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      <div style={{ fontSize: '12px', color: 'var(--text-dim)' }}>
+                        Chỉ hiển thị <strong style={{ color: '#c7d2fe' }}>{chainedNodes.length}</strong> bước có tham gia nối chuỗi (trong tổng số {suiteCases.length} bước của suite):
+                      </div>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          overflowX: 'auto',
+                          padding: '6px 2px 10px',
+                        }}
+                      >
+                        {chainedNodes.map(({ tc, stepNum, ex, cons }, nodeIdx) => {
+                          const highlighted = isCaseHighlighted(tc.id);
+                          const nextNode = chainedNodes[nodeIdx + 1];
+                          const carriedVars = nextNode ? nextNode.cons : [];
 
-                            {/* IN / OUT badges on node */}
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '2px' }}>
-                              {ex.map((e, i) => (
-                                <span
-                                  key={`out-${i}`}
-                                  onClick={(ev) => {
-                                    ev.stopPropagation();
-                                    setHighlightedVar(highlightedVar === e.variableName ? null : e.variableName);
-                                  }}
-                                  style={{
-                                    fontSize: '10px',
-                                    fontWeight: 700,
-                                    padding: '2px 6px',
-                                    borderRadius: '4px',
-                                    backgroundColor: 'rgba(16, 185, 129, 0.2)',
-                                    color: '#34d399',
-                                    fontFamily: 'monospace',
-                                  }}
-                                >
-                                  OUT: {`{{${e.variableName}}}`}
-                                </span>
-                              ))}
-                              {cons
-                                .filter((c) => c.producerStepIndex !== null)
-                                .map((c, i) => (
-                                  <span
-                                    key={`in-${i}`}
-                                    onClick={(ev) => {
-                                      ev.stopPropagation();
-                                      setHighlightedVar(highlightedVar === c.variableName ? null : c.variableName);
-                                    }}
-                                    style={{
-                                      fontSize: '10px',
-                                      fontWeight: 700,
-                                      padding: '2px 6px',
-                                      borderRadius: '4px',
-                                      backgroundColor: 'rgba(6, 182, 212, 0.2)',
-                                      color: '#22d3ee',
-                                      fontFamily: 'monospace',
-                                    }}
-                                  >
-                                    IN: {`{{${c.variableName}}}`} ← #{c.producerStepIndex}
+                          return (
+                            <React.Fragment key={tc.id}>
+                              <div
+                                className="chain-node"
+                                onClick={() => setViewingCase(tc)}
+                                title="Bấm để xem chi tiết bước này"
+                                style={{
+                                  minWidth: '195px',
+                                  maxWidth: '230px',
+                                  flexShrink: 0,
+                                  padding: '10px 12px',
+                                  borderRadius: '10px',
+                                  cursor: 'pointer',
+                                  backgroundColor: highlighted
+                                    ? 'rgba(99, 102, 241, 0.22)'
+                                    : 'rgba(17, 28, 51, 0.9)',
+                                  border: `1.5px solid ${
+                                    highlighted
+                                      ? '#818cf8'
+                                      : ex.length > 0
+                                        ? 'rgba(16, 185, 129, 0.55)'
+                                        : 'rgba(6, 182, 212, 0.55)'
+                                  }`,
+                                  boxShadow: highlighted ? '0 0 14px rgba(99, 102, 241, 0.35)' : 'none',
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  gap: '6px',
+                                }}
+                              >
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                                  <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-dim)' }}>
+                                    STEP #{stepNum}
                                   </span>
-                                ))}
-                            </div>
-                          </div>
-
-                          {idx < suiteCases.length - 1 && (
-                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flexShrink: 0, minWidth: '88px', padding: '0 4px' }}>
-                              {carriedVars.length > 0 && (
-                                <span
-                                  title={`{{${carriedVars[0].variableName}}}`}
+                                  <Badge method={tc.requestTemplate?.method || 'GET'}>
+                                    {tc.requestTemplate?.method || 'GET'}
+                                  </Badge>
+                                </div>
+                                <code
                                   style={{
-                                    fontSize: '10px',
-                                    color: '#c7d2fe',
-                                    backgroundColor: 'rgba(99, 102, 241, 0.2)',
-                                    padding: '1px 6px',
-                                    borderRadius: '4px',
-                                    fontFamily: 'monospace',
-                                    marginBottom: '3px',
+                                    fontSize: '11px',
+                                    color: 'var(--text-main)',
                                     whiteSpace: 'nowrap',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
                                   }}
                                 >
-                                  {carriedVars[0].variableName}
-                                </span>
+                                  {tc.requestTemplate?.path || '/'}
+                                </code>
+
+                                {/* IN / OUT badges on node */}
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '2px' }}>
+                                  {ex.map((e, i) => (
+                                    <span
+                                      key={`out-${i}`}
+                                      onClick={(ev) => {
+                                        ev.stopPropagation();
+                                        setHighlightedVar(highlightedVar === e.variableName ? null : e.variableName);
+                                      }}
+                                      style={{
+                                        fontSize: '10px',
+                                        fontWeight: 700,
+                                        padding: '2px 6px',
+                                        borderRadius: '4px',
+                                        backgroundColor: 'rgba(16, 185, 129, 0.2)',
+                                        color: '#34d399',
+                                        fontFamily: 'monospace',
+                                      }}
+                                    >
+                                      OUT: {`{{${e.variableName}}}`}
+                                    </span>
+                                  ))}
+                                  {cons.map((c, i) => (
+                                    <span
+                                      key={`in-${i}`}
+                                      onClick={(ev) => {
+                                        ev.stopPropagation();
+                                        setHighlightedVar(highlightedVar === c.variableName ? null : c.variableName);
+                                      }}
+                                      style={{
+                                        fontSize: '10px',
+                                        fontWeight: 700,
+                                        padding: '2px 6px',
+                                        borderRadius: '4px',
+                                        backgroundColor: 'rgba(6, 182, 212, 0.2)',
+                                        color: '#22d3ee',
+                                        fontFamily: 'monospace',
+                                      }}
+                                    >
+                                      IN: {`{{${c.variableName}}}`} ← #{c.producerStepIndex}
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
+
+                              {nodeIdx < chainedNodes.length - 1 && (
+                                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flexShrink: 0, minWidth: '88px', padding: '0 4px' }}>
+                                  {carriedVars.length > 0 && (
+                                    <span
+                                      title={`{{${carriedVars[0].variableName}}}`}
+                                      style={{
+                                        fontSize: '10px',
+                                        color: '#c7d2fe',
+                                        backgroundColor: 'rgba(99, 102, 241, 0.2)',
+                                        padding: '1px 6px',
+                                        borderRadius: '4px',
+                                        fontFamily: 'monospace',
+                                        marginBottom: '3px',
+                                        whiteSpace: 'nowrap',
+                                      }}
+                                    >
+                                      {carriedVars[0].variableName}
+                                    </span>
+                                  )}
+                                  <svg width="72" height="16" viewBox="0 0 72 16" fill="none">
+                                    <line
+                                      x1="2"
+                                      y1="8"
+                                      x2="62"
+                                      y2="8"
+                                      stroke={carriedVars.length > 0 ? '#818cf8' : '#475569'}
+                                      strokeWidth={carriedVars.length > 0 ? '2.2' : '1.5'}
+                                      className={carriedVars.length > 0 ? 'chain-arrow-line' : ''}
+                                    />
+                                    <polygon
+                                      points="62,3 70,8 62,13"
+                                      fill={carriedVars.length > 0 ? '#818cf8' : '#475569'}
+                                    />
+                                  </svg>
+                                </div>
                               )}
-                              <svg width="72" height="16" viewBox="0 0 72 16" fill="none">
-                                <line
-                                  x1="2"
-                                  y1="8"
-                                  x2="62"
-                                  y2="8"
-                                  stroke={carriedVars.length > 0 ? '#818cf8' : '#475569'}
-                                  strokeWidth={carriedVars.length > 0 ? '2.2' : '1.5'}
-                                  className={carriedVars.length > 0 ? 'chain-arrow-line' : ''}
-                                />
-                                <polygon
-                                  points="62,3 70,8 62,13"
-                                  fill={carriedVars.length > 0 ? '#818cf8' : '#475569'}
-                                />
-                              </svg>
-                            </div>
-                          )}
-                        </React.Fragment>
-                      );
-                    })}
-                  </div>
-                )}
+                            </React.Fragment>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             )}
 
