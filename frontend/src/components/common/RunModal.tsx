@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { PlayCircle, Settings2 } from 'lucide-react';
+import { PlayCircle, Settings2, AlertTriangle } from 'lucide-react';
 import { Modal } from './Modal';
 import { environmentApi } from '../../api/environmentApi';
 import { suiteApi } from '../../api/suiteApi';
@@ -101,9 +101,23 @@ export const RunModal: React.FC<RunModalProps> = ({
     }
   };
 
+  const selectedSuiteObj = suites.find((s) => s.id === selectedSuiteId) || null;
+  const isEmptySuite = selectedSuiteObj !== null && selectedSuiteObj.testCaseCount === 0;
+
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Execute Test Suite">
       <form onSubmit={handleRun} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        {!loading && (suites.length === 0 || environments.length === 0) && (
+          <div style={{ padding: '10px 12px', borderRadius: 'var(--radius)', backgroundColor: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.35)', color: '#fde68a', fontSize: '12px', display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
+            <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: '2px' }} />
+            <span>
+              {environments.length === 0
+                ? 'Chưa có Environment nào. Hãy vào mục Environments tạo Base URL trước khi chạy.'
+                : 'Chưa có Test Suite nào. Hãy tạo Suite hoặc sinh Test Case từ API Specs trước.'}
+            </span>
+          </div>
+        )}
+
         <div>
           <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>
             Test Suite *
@@ -121,6 +135,11 @@ export const RunModal: React.FC<RunModalProps> = ({
               </option>
             ))}
           </select>
+          {isEmptySuite && (
+            <div style={{ marginTop: '6px', fontSize: '12px', color: '#fbbf24', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <AlertTriangle size={13} /> Suite này hiện có 0 Test Case — hãy thêm Test Case vào Suite trước khi chạy.
+            </div>
+          )}
         </div>
 
         <div>
@@ -200,15 +219,20 @@ export const RunModal: React.FC<RunModalProps> = ({
               </div>
             </div>
 
-            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', color: 'var(--text-muted)', cursor: 'pointer' }}>
+            <label style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', fontSize: '13px', color: 'var(--text-muted)', cursor: 'pointer' }}>
               <input
                 type="checkbox"
                 checked={stopOnFirstFailure}
                 onChange={(e) => setStopOnFirstFailure(e.target.checked)}
-                style={{ width: 'auto' }}
+                style={{ width: 'auto', marginTop: '3px' }}
               />
-              <span>Stop execution on first failure</span>
+              <span>
+                <strong>Stop on first failure</strong> — Dừng ngay khi gặp bước lỗi (nên bật khi chạy chuỗi API Chaining).
+              </span>
             </label>
+            <div style={{ fontSize: '11px', color: 'var(--text-dim)' }}>
+              * Max Retries chỉ áp dụng cho lỗi mạng trên phương thức lũy đẳng (GET/PUT/DELETE/HEAD/OPTIONS), không bao giờ retry POST để tránh tạo trùng dữ liệu.
+            </div>
           </div>
         )}
 
@@ -230,7 +254,7 @@ export const RunModal: React.FC<RunModalProps> = ({
           </button>
           <button
             type="submit"
-            disabled={submitting || loading || !selectedSuiteId || !selectedEnvId}
+            disabled={submitting || loading || !selectedSuiteId || !selectedEnvId || isEmptySuite}
             style={{
               padding: '8px 18px',
               backgroundColor: 'var(--success)',
@@ -241,6 +265,7 @@ export const RunModal: React.FC<RunModalProps> = ({
               display: 'flex',
               alignItems: 'center',
               gap: '6px',
+              opacity: submitting || loading || !selectedSuiteId || !selectedEnvId || isEmptySuite ? 0.5 : 1,
             }}
           >
             <PlayCircle size={18} />

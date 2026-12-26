@@ -13,7 +13,12 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Builds HTTP URIs after runtime variable interpolation; performs no network access. */
+/**
+ * Bộ lắp ghép và mã hóa URI hoàn chỉnh sau khi đã điền biến runtime (không gọi mạng ở lớp này).
+ * Nhiệm vụ chính:
+ * - Ghép baseUrl + path + pathParams + queryParams và mã hóa chuẩn UTF-8 cho khoảng trắng, ký tự đặc biệt (&, =...).
+ * - Bảo vệ chống lỗi đổi máy chủ đích (SSRF / Path Injection) và cấm truyền biến chưa được thế {{...}}.
+ */
 @Component
 public class RequestUriBuilder {
 
@@ -22,6 +27,7 @@ public class RequestUriBuilder {
     private static final Pattern INVALID_PERCENT_ENCODING = Pattern.compile("%(?![0-9a-fA-F]{2})");
     private static final Pattern URI_SCHEME = Pattern.compile("^[a-zA-Z][a-zA-Z0-9+.-]*:");
 
+    /** Lắp ghép baseUrl và TestCaseRequest thành URI chuẩn HTTP/HTTPS, kiểm tra chống đổi host đích. */
     public URI build(String baseUrl, TestCaseRequest request) {
         if (baseUrl == null || baseUrl.isBlank() || request == null) {
             throw new IllegalArgumentException("Base URL and request are required");
@@ -32,19 +38,21 @@ public class RequestUriBuilder {
                 + (apiPath.startsWith("/") ? "" : "/") + apiPath;
         String query = buildQuery(base.getRawQuery(), request.queryParams());
         URI result = URI.create(base.getScheme() + "://" + base.getRawAuthority() + joined + query);
+        // Chống Path Injection / SSRF: đảm bảo path không làm thay đổi host/port của baseUrl ban đầu
         if (!base.getRawAuthority().equals(result.getRawAuthority())) {
             throw new IllegalArgumentException("Request path must not change target authority");
         }
         return result;
     }
 
+    /** Kiểm tra baseUrl phải là HTTP/HTTPS hợp lệ, không chứa user:pass@ trên URL và không có fragment (#). */
     private static URI parseBaseUrl(String baseUrl) {
         requireResolved(baseUrl);
         URI base;
         try {
             base = URI.create(baseUrl);
         } catch (IllegalArgumentException exception) {
-            // URI parser messages/causes include the original URL, which can contain credentials.
+            // Không nhúng URL gốc vào thông báo lỗi để tránh làm lộ thông tin nhạy cảm
             throw new IllegalArgumentException("Base URL has invalid URI syntax");
         }
         if (!("http".equalsIgnoreCase(base.getScheme()) || "https".equalsIgnoreCase(base.getScheme()))
@@ -116,10 +124,11 @@ public class RequestUriBuilder {
         if (path.contains("{") || path.contains("}") || INVALID_PERCENT_ENCODING.matcher(path).find()) {
             throw new IllegalArgumentException("Malformed path template or percent encoding");
         }
-        // Preserve valid encoding already present in the static OpenAPI path.
+        // Giữ nguyên các chuỗi %XX đã được mã hóa hợp lệ sẵn trong path của OpenAPI (tránh mã hóa 2 lần thành %25XX)
         return ENCODED_OCTET.matcher(UriUtils.encodePath(path, StandardCharsets.UTF_8)).replaceAll("%$1");
     }
 
+    /** Kiểm tra phòng vệ lớp hai: tuyệt đối không cho phép bắn URI còn sót biểu thức biến {{...}} chưa được thế. */
     private static void requireResolved(String value) {
         if (value.contains("{{") || value.contains("}}")) {
             throw new IllegalArgumentException("Runtime variables must be resolved before building the URI");

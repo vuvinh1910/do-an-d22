@@ -7,7 +7,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Copying rules shared by HTTP models and runtime; never includes input values in errors. */
+/**
+ * Lớp tiện ích tạo bản sao bất biến (deepCopy) cho JsonNode và Map dùng chung trong các DTO và RuntimeContext.
+ * Kiểm tra cấu trúc JSON bằng vòng lặp (ArrayDeque) thay vì đệ quy để tránh tràn ngăn xếp (StackOverflowError)
+ * khi gặp dữ liệu JSON lồng nhau quá sâu hoặc quá 10.000 nút.
+ */
 public final class ModelSnapshots {
 
     private ModelSnapshots() {
@@ -18,7 +22,7 @@ public final class ModelSnapshots {
         return value == null ? null : value.deepCopy();
     }
 
-    /** Validate iteratively before deepCopy/equals/hashCode can recurse into caller-owned trees. */
+    /** Duyệt cây JSON không đệ quy bằng ArrayDeque: chặn quá 10.000 nút, sâu quá 256 cấp hoặc số vô cực NaN/Infinity. */
     private static void validateJson(JsonNode root) {
         if (root == null) {
             return;

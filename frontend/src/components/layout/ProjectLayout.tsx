@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { NavLink, Outlet, useParams, Link } from 'react-router-dom';
+import React, { useEffect, useMemo, useState } from 'react';
+import { NavLink, Outlet, useParams, Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   FileJson,
@@ -12,6 +12,8 @@ import {
   Sparkles,
   Users,
   Trash2,
+  Menu,
+  X,
 } from 'lucide-react';
 import { projectApi } from '../../api/projectApi';
 import { Project, ProjectMember } from '../../types';
@@ -22,9 +24,14 @@ import { useToast } from '../../context/ToastContext';
 
 export const ProjectLayout: React.FC = () => {
   const { id } = useParams<{ id: string }>();
+  const location = useLocation();
+  const navigate = useNavigate();
   const { showToast } = useToast();
+
   const [project, setProject] = useState<Project | null>(null);
+  const [allProjects, setAllProjects] = useState<Project[]>([]);
   const [isRunModalOpen, setIsRunModalOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Members modal state
   const [isMembersOpen, setIsMembersOpen] = useState(false);
@@ -54,7 +61,7 @@ export const ProjectLayout: React.FC = () => {
     setAddingMember(true);
     try {
       await projectApi.addMember(id, { email: memberEmail.trim(), role: memberRole });
-      showToast('Project member added', 'success');
+      showToast('Đã mời thành viên vào dự án!', 'success');
       setMemberEmail('');
       await loadMembers();
     } catch (err: any) {
@@ -68,7 +75,7 @@ export const ProjectLayout: React.FC = () => {
     if (!id) return;
     try {
       await projectApi.removeMember(id, memberUserId);
-      showToast('Member removed', 'success');
+      showToast('Đã xóa thành viên khỏi dự án', 'success');
       await loadMembers();
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Failed to remove member', 'error');
@@ -79,43 +86,92 @@ export const ProjectLayout: React.FC = () => {
     if (id) {
       projectApi.getProjectById(id).then(setProject).catch(console.error);
     }
+    projectApi.getProjects().then(setAllProjects).catch(console.error);
   }, [id]);
 
-  const navItems = [
-    { label: 'Dashboard', path: `/projects/${id}/dashboard`, icon: LayoutDashboard },
-    { label: 'API Specs', path: `/projects/${id}/specs`, icon: FileJson },
-    { label: 'Environments', path: `/projects/${id}/environments`, icon: Server },
-    { label: 'Test Suites', path: `/projects/${id}/suites`, icon: FolderKanban },
-    { label: 'Test Cases', path: `/projects/${id}/test-cases`, icon: FileCode2 },
-    { label: 'Test Runs', path: `/projects/${id}/runs`, icon: PlayCircle },
-    { label: 'Reports', path: `/projects/${id}/reports`, icon: FileBarChart2 },
-    { label: 'AI Assistant', path: `/projects/${id}/ai-suggestions`, icon: Sparkles },
-  ];
+  // Close mobile sidebar when route changes
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [location.pathname]);
+
+  const navItems = useMemo(
+    () => [
+      { label: 'Dashboard', segment: 'dashboard', path: `/projects/${id}/dashboard`, icon: LayoutDashboard },
+      { label: 'API Specs', segment: 'specs', path: `/projects/${id}/specs`, icon: FileJson },
+      { label: 'Environments', segment: 'environments', path: `/projects/${id}/environments`, icon: Server },
+      { label: 'Test Suites', segment: 'suites', path: `/projects/${id}/suites`, icon: FolderKanban },
+      { label: 'Test Cases', segment: 'test-cases', path: `/projects/${id}/test-cases`, icon: FileCode2 },
+      { label: 'Test Runs', segment: 'runs', path: `/projects/${id}/runs`, icon: PlayCircle },
+      { label: 'Reports', segment: 'reports', path: `/projects/${id}/reports`, icon: FileBarChart2 },
+      { label: 'AI Assistant', segment: 'ai-suggestions', path: `/projects/${id}/ai-suggestions`, icon: Sparkles },
+    ],
+    [id]
+  );
+
+  const currentSectionLabel = useMemo(() => {
+    const matched = navItems.find((item) => location.pathname.includes(`/${item.segment}`));
+    if (location.pathname.match(/\/runs\/[^/]+$/)) return 'Test Run Detail';
+    return matched?.label || 'Workspace';
+  }, [location.pathname, navItems]);
+
+  const handleSwitchProject = (newProjectId: string) => {
+    if (!newProjectId || newProjectId === id) return;
+    const matched = navItems.find((item) => location.pathname.includes(`/${item.segment}`));
+    const targetSegment = matched?.segment || 'dashboard';
+    navigate(`/projects/${newProjectId}/${targetSegment}`);
+  };
 
   return (
-    <div style={{ display: 'flex', minHeight: 'calc(100vh - 60px)', width: '100%' }}>
+    <div style={{ display: 'flex', minHeight: 'calc(100vh - 60px)', width: '100%', position: 'relative' }}>
+      {/* Mobile backdrop */}
+      {mobileMenuOpen && (
+        <div
+          className="mobile-sidebar-backdrop"
+          onClick={() => setMobileMenuOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            top: '60px',
+            backgroundColor: 'rgba(0,0,0,0.6)',
+            zIndex: 85,
+          }}
+        />
+      )}
+
       {/* Sidebar */}
-      <aside
-        style={{
-          width: '230px',
-          position: 'sticky',
-          top: '60px',
-          height: 'calc(100vh - 60px)',
-          overflowY: 'auto',
-          backgroundColor: 'var(--bg-secondary)',
-          borderRight: '1px solid var(--border-color)',
-          display: 'flex',
-          flexDirection: 'column',
-          flexShrink: 0,
-        }}
-      >
-        <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border-subtle)' }}>
-          <div style={{ fontSize: '11px', textTransform: 'uppercase', color: 'var(--text-dim)', fontWeight: 600, letterSpacing: '0.05em', marginBottom: '4px' }}>
-            Current Project
+      <aside className={`project-sidebar ${mobileMenuOpen ? 'open' : ''}`}>
+        <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: '11px', textTransform: 'uppercase', color: 'var(--text-dim)', fontWeight: 600, letterSpacing: '0.05em' }}>
+              Project Workspace
+            </span>
+            <button
+              className="mobile-only-btn"
+              onClick={() => setMobileMenuOpen(false)}
+              style={{ background: 'transparent', color: 'var(--text-muted)', padding: '2px' }}
+            >
+              <X size={16} />
+            </button>
           </div>
-          <h2 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {project?.name || 'Loading...'}
-          </h2>
+
+          {allProjects.length > 1 ? (
+            <select
+              value={id || ''}
+              onChange={(e) => handleSwitchProject(e.target.value)}
+              style={{ fontSize: '13px', fontWeight: 600, padding: '6px 10px' }}
+              title="Chuyển nhanh sang Project khác"
+            >
+              {allProjects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <h2 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {project?.name || 'Loading...'}
+            </h2>
+          )}
         </div>
 
         {/* Navigation list */}
@@ -136,6 +192,7 @@ export const ProjectLayout: React.FC = () => {
                   fontWeight: isActive ? 600 : 500,
                   color: isActive ? 'var(--text-main)' : 'var(--text-muted)',
                   backgroundColor: isActive ? 'var(--bg-card-hover)' : 'transparent',
+                  borderLeft: isActive ? '3px solid var(--primary)' : '3px solid transparent',
                   textDecoration: 'none',
                 })}
               >
@@ -195,22 +252,46 @@ export const ProjectLayout: React.FC = () => {
         {/* Breadcrumb bar */}
         <div
           style={{
-            padding: '12px 28px',
+            padding: '11px 24px',
             borderBottom: '1px solid var(--border-subtle)',
-            backgroundColor: 'rgba(17, 28, 51, 0.4)',
+            backgroundColor: 'rgba(17, 28, 51, 0.45)',
             display: 'flex',
             alignItems: 'center',
-            gap: '8px',
-            fontSize: '13px',
-            color: 'var(--text-dim)',
+            justifyContent: 'space-between',
+            gap: '12px',
           }}
         >
-          <Link to="/projects" style={{ color: 'var(--text-muted)' }}>Projects</Link>
-          <ChevronRight size={14} />
-          <span style={{ color: 'var(--text-main)', fontWeight: 500 }}>{project?.name}</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', color: 'var(--text-dim)', minWidth: 0 }}>
+            <button
+              className="mobile-only-btn"
+              onClick={() => setMobileMenuOpen(true)}
+              style={{
+                padding: '5px 8px',
+                borderRadius: '6px',
+                backgroundColor: 'rgba(255,255,255,0.06)',
+                color: 'var(--text-main)',
+                alignItems: 'center',
+                gap: '4px',
+              }}
+            >
+              <Menu size={16} />
+            </button>
+            <Link to="/projects" style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Projects</Link>
+            <ChevronRight size={14} style={{ flexShrink: 0 }} />
+            <Link
+              to={`/projects/${id}/dashboard`}
+              style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '240px' }}
+            >
+              {project?.name}
+            </Link>
+            <ChevronRight size={14} style={{ flexShrink: 0 }} />
+            <span style={{ color: 'var(--text-main)', fontWeight: 600, whiteSpace: 'nowrap' }}>
+              {currentSectionLabel}
+            </span>
+          </div>
         </div>
 
-        <div style={{ padding: '28px', maxWidth: '1400px', margin: '0 auto' }}>
+        <div style={{ padding: '24px 28px', maxWidth: '1400px', margin: '0 auto' }}>
           <Outlet context={{ project, openRunModal: () => setIsRunModalOpen(true) }} />
         </div>
       </main>
@@ -227,15 +308,21 @@ export const ProjectLayout: React.FC = () => {
         isOpen={isMembersOpen}
         onClose={() => setIsMembersOpen(false)}
         title={`Project Members — ${project?.name || ''}`}
-        maxWidth="600px"
+        maxWidth="640px"
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <form onSubmit={handleAddMember} style={{ display: 'grid', gridTemplateColumns: '1fr 120px auto', gap: '8px' }}>
+          <div style={{ padding: '10px 12px', borderRadius: 'var(--radius)', backgroundColor: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.22)', fontSize: '12px', color: 'var(--text-muted)', lineHeight: 1.5 }}>
+            <strong style={{ color: '#93c5fd' }}>Phân quyền dự án (RBAC):</strong>{' '}
+            <code>OWNER</code> (toàn quyền + xóa dự án) • <code>ADMIN</code> (quản lý thành viên + cấu hình) •{' '}
+            <code>MEMBER</code> (tạo/sửa/chạy test) • <code>VIEWER</code> (chỉ xem báo cáo, không sửa/chạy).
+          </div>
+
+          <form onSubmit={handleAddMember} style={{ display: 'grid', gridTemplateColumns: '1fr 125px auto', gap: '8px' }}>
             <input
               type="email"
               value={memberEmail}
               onChange={(e) => setMemberEmail(e.target.value)}
-              placeholder="Registered user email..."
+              placeholder="Email tài khoản đã đăng ký..."
               required
             />
             <select value={memberRole} onChange={(e) => setMemberRole(e.target.value)}>
@@ -259,45 +346,47 @@ export const ProjectLayout: React.FC = () => {
             </button>
           </form>
 
-          <table>
-            <thead>
-              <tr>
-                <th>Member</th>
-                <th>Role</th>
-                <th style={{ textAlign: 'right' }}>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {members.map((m) => (
-                <tr key={m.id}>
-                  <td>
-                    <div style={{ fontWeight: 500 }}>{m.fullName}</div>
-                    <div style={{ fontSize: '12px', color: 'var(--text-dim)' }}>{m.email}</div>
-                  </td>
-                  <td>
-                    <Badge variant={m.role === 'OWNER' ? 'info' : m.role === 'ADMIN' ? 'warning' : 'neutral'}>
-                      {m.role}
-                    </Badge>
-                  </td>
-                  <td style={{ textAlign: 'right' }}>
-                    {m.role !== 'OWNER' && (
-                      <button
-                        onClick={() => handleRemoveMember(m.userId)}
-                        style={{
-                          padding: '5px 8px',
-                          backgroundColor: 'rgba(239,68,68,0.1)',
-                          color: '#f87171',
-                          borderRadius: '6px',
-                        }}
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    )}
-                  </td>
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Member</th>
+                  <th>Role</th>
+                  <th style={{ textAlign: 'right' }}>Action</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {members.map((m) => (
+                  <tr key={m.id}>
+                    <td>
+                      <div style={{ fontWeight: 500 }}>{m.fullName}</div>
+                      <div style={{ fontSize: '12px', color: 'var(--text-dim)' }}>{m.email}</div>
+                    </td>
+                    <td>
+                      <Badge variant={m.role === 'OWNER' ? 'info' : m.role === 'ADMIN' ? 'warning' : 'neutral'}>
+                        {m.role}
+                      </Badge>
+                    </td>
+                    <td style={{ textAlign: 'right' }}>
+                      {m.role !== 'OWNER' && (
+                        <button
+                          onClick={() => handleRemoveMember(m.userId)}
+                          style={{
+                            padding: '5px 8px',
+                            backgroundColor: 'rgba(239,68,68,0.1)',
+                            color: '#f87171',
+                            borderRadius: '6px',
+                          }}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </Modal>
     </div>

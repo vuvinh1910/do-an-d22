@@ -8,9 +8,14 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.regex.Pattern;
 
-/** Single-pass interpolation: values are data, never recursively executed templates. */
+/**
+ * Bộ nội suy (điền giá trị) biến môi trường và biến nối chuỗi có cú pháp {{ten_bien}}.
+ * Chỉ thay thế đúng một lượt (single-pass), không thay thế đệ quy nhiều lớp để tránh vòng lặp vô hạn
+ * hoặc vô tình thực thi giá trị dữ liệu trả về từ API đích như một biểu thức biến.
+ */
 public final class VariableResolver {
     private static final Pattern VARIABLE = Pattern.compile("\\{\\{([^{}]+)}}");
+    /** Giới hạn tối đa 1 triệu ký tự cho mỗi chuỗi sau khi thế biến nhằm chống tràn bộ nhớ RAM. */
     public static final int DEFAULT_MAX_TEXT_CHARACTERS = 1_000_000;
     private final int maxTextCharacters;
 
@@ -18,7 +23,7 @@ public final class VariableResolver {
         this(DEFAULT_MAX_TEXT_CHARACTERS);
     }
 
-    /** Limit is UTF-16 code units per text value, not encoded HTTP bytes or a job-wide budget. */
+    /** Cho phép cấu hình giới hạn số ký tự tối đa trên mỗi giá trị văn bản. */
     public VariableResolver(int maxTextCharacters) {
         if (maxTextCharacters < 1) {
             throw new IllegalArgumentException("Text limit must be positive");
@@ -26,6 +31,7 @@ public final class VariableResolver {
         this.maxTextCharacters = maxTextCharacters;
     }
 
+    /** Thế toàn bộ biến {{...}} trong path, headers, pathParams, queryParams và body của một TestCaseRequest. */
     public TestCaseRequest resolve(TestCaseRequest request, RuntimeContext context) {
         if (request == null || context == null) {
             throw new IllegalArgumentException("Request template and runtime context are required");
@@ -38,6 +44,10 @@ public final class VariableResolver {
                 query, json(request.body(), context, budget, 0));
     }
 
+    /**
+     * Thế biến bên trong một chuỗi văn bản (VD: "/api/v1/users/{{createdUserId}}").
+     * Chỉ chấp nhận giá trị đơn khác null (chuỗi, số, boolean) để ghép vào text, không ép object/mảng thành chuỗi gây sai định dạng.
+     */
     public String text(String template, RuntimeContext context) {
         if (template == null || context == null) {
             throw new IllegalArgumentException("Text template and runtime context are required");
@@ -82,6 +92,12 @@ public final class VariableResolver {
         return result;
     }
 
+    /**
+     * Duyệt cây JSON để thế biến mà vẫn bảo toàn kiểu dữ liệu gốc:
+     * - Nếu cả giá trị của trường JSON chỉ chứa duy nhất 1 biểu thức {{ten_bien}} (matcher.matches()),
+     *   trả về đúng kiểu gốc (VD: "age": "{{userAge}}" -> "age": 25 dạng số nguyên, hoặc boolean/object/mảng).
+     * - Nếu biến nằm ghép lẫn trong đoạn chữ (VD: "Bearer {{token}}"), dùng text() để ghép thành chuỗi.
+     */
     private JsonNode json(JsonNode node, RuntimeContext context, JsonBudget budget, int depth) {
         if (node == null) {
             return null;
@@ -89,8 +105,7 @@ public final class VariableResolver {
         if (node.isTextual()) {
             var matcher = VARIABLE.matcher(node.textValue());
             if (matcher.matches()) {
-                // require returns at most one validated 10,000-node snapshot. Charge every occurrence
-                // before retaining it in the output, including its depth at the insertion point.
+                // Khớp trọn vẹn 1 biến -> giữ nguyên kiểu JSON gốc và tính vào ngân sách nút JSON
                 var value = context.require(matcher.group(1));
                 budget.tree(value, depth);
                 return value;
@@ -113,7 +128,10 @@ public final class VariableResolver {
         return node.deepCopy();
     }
 
-    /** Per resolve call, shared across body and all query values; no shared mutable resolver state. */
+    /**
+     * Bộ đếm giới hạn cấu trúc JSON (tối đa 10.000 nút và độ sâu lồng nhau 256 cấp)
+     * nhằm chống dữ liệu JSON phình quá lớn gây tràn bộ nhớ hoặc StackOverflow.
+     */
     private final class JsonBudget {
         private int nodes;
 

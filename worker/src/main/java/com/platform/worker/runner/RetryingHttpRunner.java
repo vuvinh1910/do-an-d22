@@ -11,13 +11,16 @@ import java.util.Set;
 import java.util.function.BiFunction;
 
 /**
- * Bounded retry wrapper for transport failures only.
- * Implements Exponential Backoff to mitigate Thundering Herd / Retry Storm problems.
- * Conforms to RFC 7231 Idempotency: never retries assertion failures and avoids
- * blindly retrying non-idempotent state-mutating requests (e.g. POST).
+ * Lớp bọc thử lại (Retry) an toàn cho các lỗi kết nối tầng mạng (transport error).
+ * Áp dụng 3 nguyên tắc quan trọng:
+ * 1. Chỉ retry các phương thức HTTP lũy đẳng (GET, HEAD, PUT, DELETE, OPTIONS) theo chuẩn RFC;
+ *    TUYỆT ĐỐI KHÔNG retry POST để tránh tạo trùng bản ghi khi mạng chập chờn.
+ * 2. Chỉ retry khi gặp lỗi đường truyền mạng, không bao giờ retry khi API đã trả về mã 4xx/5xx hay lỗi Assertion.
+ * 3. Dùng Exponential Backoff (chờ tăng gấp đôi: 100ms -> 200ms -> 400ms...) để tránh đánh sập server đích.
  */
 public final class RetryingHttpRunner implements BiFunction<ResolvedHttpRequest, Duration, Mono<HttpResponseData>> {
 
+    /** Danh sách phương thức lũy đẳng được phép retry an toàn (cố tình loại trừ POST và PATCH). */
     private static final Set<HttpMethod> IDEMPOTENT_METHODS = Set.of(
             HttpMethod.GET, HttpMethod.HEAD, HttpMethod.PUT, HttpMethod.DELETE, HttpMethod.OPTIONS
     );
@@ -46,7 +49,7 @@ public final class RetryingHttpRunner implements BiFunction<ResolvedHttpRequest,
             return delegate.apply(request, timeout);
         }
 
-        // Blindly retrying state-mutating requests (e.g. POST) on unknown transport errors can duplicate side effects.
+        // Chỉ kích hoạt retry nếu phương thức là lũy đẳng và maxRetries > 0; nếu là POST thì gửi đúng 1 lần
         boolean safeToRetry = IDEMPOTENT_METHODS.contains(request.method()) && maxRetries > 0;
         if (!safeToRetry) {
             return delegate.apply(request, timeout);
@@ -57,7 +60,7 @@ public final class RetryingHttpRunner implements BiFunction<ResolvedHttpRequest,
 
     private Mono<HttpResponseData> executeWithRetry(ResolvedHttpRequest request, Duration timeout, int attempt) {
         return delegate.apply(request, timeout).flatMap(response -> {
-            // Only retry on network transport errors, NEVER on successful HTTP responses or assertion failures.
+            // Chỉ thử lại khi response.error() != null (lỗi mạng/timeout), không retry khi API trả mã HTTP hợp lệ
             if (response.error() != null && attempt < maxRetries) {
                 Duration delay = calculateBackoff(attempt);
                 if (delay.isZero()) {
@@ -78,6 +81,7 @@ public final class RetryingHttpRunner implements BiFunction<ResolvedHttpRequest,
         });
     }
 
+    /** Tính thời gian chờ tăng theo lũy thừa của 2 (100ms * 2^attempt); chặn mũ tối đa 30 để không tràn kiểu long. */
     private Duration calculateBackoff(int attempt) {
         if (initialBackoff.isZero()) {
             return Duration.ZERO;

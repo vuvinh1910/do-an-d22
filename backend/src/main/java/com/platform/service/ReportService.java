@@ -89,8 +89,9 @@ public class ReportService {
                 completedCount++;
             }
 
-            String envName = environmentRepository.findById(run.getEnvironmentId())
-                    .map(EnvironmentEntity::getName).orElse("N/A");
+            String envName = run.getEnvironmentId() != null
+                    ? environmentRepository.findById(run.getEnvironmentId()).map(EnvironmentEntity::getName).orElse("Deleted Environment")
+                    : "Deleted Environment";
             String suiteName = run.getSuiteId() != null
                     ? testSuiteRepository.findById(run.getSuiteId()).map(TestSuiteEntity::getName).orElse("Ad-hoc")
                     : "Ad-hoc";
@@ -164,8 +165,9 @@ public class ReportService {
 
         testRunService.syncRunStatus(run);
 
-        String envName = environmentRepository.findById(run.getEnvironmentId())
-                .map(EnvironmentEntity::getName).orElse("N/A");
+        String envName = run.getEnvironmentId() != null
+                ? environmentRepository.findById(run.getEnvironmentId()).map(EnvironmentEntity::getName).orElse("Deleted Environment")
+                : "Deleted Environment";
         String suiteName = run.getSuiteId() != null
                 ? testSuiteRepository.findById(run.getSuiteId()).map(TestSuiteEntity::getName).orElse("Ad-hoc")
                 : "Ad-hoc";

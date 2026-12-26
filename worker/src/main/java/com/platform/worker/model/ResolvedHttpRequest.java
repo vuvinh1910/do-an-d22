@@ -7,7 +7,10 @@ import java.net.URI;
 import java.util.List;
 import java.util.Map;
 
-/** Internal runner input: URI includes resolved path and query, not a wire contract DTO. */
+/**
+ * DTO đầu vào nội bộ cho WebClientHttpRunner: đại diện cho một yêu cầu HTTP hoàn chỉnh
+ * SAU KHI đã điền xong toàn bộ biến {{...}} và lắp ghép URI hợp lệ (HTTP/HTTPS, không chứa user:pass@ hay fragment).
+ */
 public record ResolvedHttpRequest(
         HttpMethod method,
         URI uri,

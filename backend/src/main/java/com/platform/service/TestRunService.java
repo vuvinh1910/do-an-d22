@@ -243,6 +243,9 @@ public class TestRunService {
         if (existingRun.getSuiteId() == null) {
             throw new BadRequestException("Cannot rerun a test run without an associated TestSuite");
         }
+        if (existingRun.getEnvironmentId() == null) {
+            throw new BadRequestException("Cannot rerun because the original Environment was deleted. Please start a new Test Run with an active Environment.");
+        }
 
         TestRunCreateRequest rerunRequest = TestRunCreateRequest.builder()
                 .projectId(existingRun.getProjectId())
@@ -251,6 +254,16 @@ public class TestRunService {
                 .build();
 
         return createAndTriggerTestRun(rerunRequest, userId);
+    }
+
+    @Transactional
+    public void deleteTestRun(UUID runId, UUID userId) {
+        TestRunEntity run = testRunRepository.findById(runId)
+                .orElseThrow(() -> new ResourceNotFoundException("TestRun not found with id: " + runId));
+        projectService.getAccessibleProject(run.getProjectId(), userId);
+        projectService.requireWriteAccess(run.getProjectId(), userId);
+        testResultRepository.deleteByTestRunId(runId);
+        testRunRepository.delete(run);
     }
 
     /**
@@ -379,8 +392,9 @@ public class TestRunService {
     private TestRunResponse toResponseWithLookups(TestRunEntity run) {
         String projectName = projectRepository.findById(run.getProjectId())
                 .map(ProjectEntity::getName).orElse("Unknown Project");
-        String envName = environmentRepository.findById(run.getEnvironmentId())
-                .map(EnvironmentEntity::getName).orElse("Unknown Environment");
+        String envName = run.getEnvironmentId() != null
+                ? environmentRepository.findById(run.getEnvironmentId()).map(EnvironmentEntity::getName).orElse("Deleted Environment")
+                : "Deleted Environment";
         String suiteName = run.getSuiteId() != null
                 ? testSuiteRepository.findById(run.getSuiteId()).map(TestSuiteEntity::getName).orElse("Ad-hoc Suite")
                 : "Ad-hoc Suite";

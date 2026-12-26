@@ -89,13 +89,16 @@ class EnvironmentServiceTest {
     }
 
     @Test
-    void deleteEnvironment_referencedByTestRun_throwsConflict() {
+    void deleteEnvironment_detachesTestRunsAndDeletesCleanly() {
         EnvironmentEntity env = EnvironmentEntity.builder().id(envId).projectId(projectId).name("Dev").build();
         when(environmentRepository.findById(envId)).thenReturn(Optional.of(env));
         when(projectService.getAccessibleProject(projectId, userId))
                 .thenReturn(ProjectEntity.builder().id(projectId).build());
-        when(testRunRepository.existsByEnvironmentId(envId)).thenReturn(true);
 
-        assertThrows(ConflictException.class, () -> environmentService.deleteEnvironment(envId, userId));
+        environmentService.deleteEnvironment(envId, userId);
+
+        org.mockito.Mockito.verify(testRunRepository).clearEnvironmentReference(envId);
+        org.mockito.Mockito.verify(variableRepository).deleteByEnvironmentId(envId);
+        org.mockito.Mockito.verify(environmentRepository).delete(env);
     }
 }

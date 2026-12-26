@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useOutletContext, useParams } from 'react-router-dom';
 import {
   FileCode2,
   PlayCircle,
@@ -8,9 +8,14 @@ import {
   TrendingUp,
   Clock,
   ArrowRight,
+  FileJson,
+  Server,
+  FolderKanban,
+  Sparkles,
+  RefreshCw,
 } from 'lucide-react';
 import { dashboardApi } from '../api/dashboardApi';
-import { DashboardMetrics } from '../types';
+import { DashboardMetrics, Project } from '../types';
 import { useToast } from '../context/ToastContext';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
 import { MetricCard } from '../components/common/MetricCard';
@@ -18,13 +23,19 @@ import { ProgressBar } from '../components/common/ProgressBar';
 import { EmptyState } from '../components/common/EmptyState';
 import { formatDateTime, formatDuration, renderStatusBadge } from '../utils/formatters';
 
+interface ProjectOutletContext {
+  project: Project | null;
+  openRunModal: () => void;
+}
+
 export const DashboardPage: React.FC = () => {
   const { id: projectId } = useParams<{ id: string }>();
+  const outletCtx = useOutletContext<ProjectOutletContext | null>();
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [loading, setLoading] = useState(true);
   const { showToast } = useToast();
 
-  useEffect(() => {
+  const loadMetrics = () => {
     if (!projectId) return;
     setLoading(true);
     dashboardApi
@@ -32,6 +43,10 @@ export const DashboardPage: React.FC = () => {
       .then(setMetrics)
       .catch((err) => showToast(err.response?.data?.message || 'Failed to load dashboard metrics', 'error'))
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadMetrics();
   }, [projectId]);
 
   if (loading) return <LoadingSpinner message="Loading dashboard analytics..." />;
@@ -39,14 +54,182 @@ export const DashboardPage: React.FC = () => {
 
   const totalExecuted = metrics.passedTests + metrics.failedTests;
   const typeEntries = Object.entries(metrics.testTypeDistribution || {});
+  const project = outletCtx?.project;
+
+  const workflowSteps = [
+    {
+      step: 1,
+      title: 'Import OpenAPI Spec',
+      desc: 'Nạp file YAML/JSON hoặc URL để tự sinh Test Case',
+      done: metrics.totalTestCases > 0,
+      to: `/projects/${projectId}/specs`,
+      icon: FileJson,
+    },
+    {
+      step: 2,
+      title: 'Cấu hình Environment',
+      desc: 'Thiết lập Base URL & biến bí mật {{auth_token}}',
+      done: (project?.totalEnvironments ?? 0) > 0,
+      to: `/projects/${projectId}/environments`,
+      icon: Server,
+    },
+    {
+      step: 3,
+      title: 'Tổ chức Suite & Chain',
+      desc: 'Gom nhóm Test Case & nối chuỗi truyền biến API',
+      done: (project?.totalSuites ?? 0) > 0,
+      to: `/projects/${projectId}/suites`,
+      icon: FolderKanban,
+    },
+    {
+      step: 4,
+      title: 'Chạy Test & AI Phân tích',
+      desc: 'Thực thi qua RabbitMQ Worker & xem AI giải thích lỗi',
+      done: metrics.totalRuns > 0,
+      to: `/projects/${projectId}/runs`,
+      icon: Sparkles,
+    },
+  ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      <div>
-        <h1 style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-main)' }}>Project Dashboard</h1>
-        <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginTop: '4px' }}>
-          Real-time execution statistics and test coverage summary
-        </p>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
+      {/* Header + Quick Actions */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
+        <div>
+          <h1 style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-main)' }}>Project Dashboard</h1>
+          <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginTop: '4px' }}>
+            Tổng quan độ phủ kiểm thử, tỷ lệ đạt và truy cập nhanh quy trình kiểm thử API tự động.
+          </p>
+        </div>
+
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <button
+            onClick={loadMetrics}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '8px 13px',
+              backgroundColor: 'rgba(255,255,255,0.06)',
+              color: 'var(--text-muted)',
+              borderRadius: 'var(--radius)',
+              fontSize: '13px',
+              fontWeight: 600,
+            }}
+          >
+            <RefreshCw size={14} /> Refresh
+          </button>
+          <Link
+            to={`/projects/${projectId}/specs`}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '8px 13px',
+              backgroundColor: 'rgba(59, 130, 246, 0.16)',
+              color: '#93c5fd',
+              borderRadius: 'var(--radius)',
+              fontSize: '13px',
+              fontWeight: 600,
+              textDecoration: 'none',
+            }}
+          >
+            <FileJson size={14} /> Import Spec
+          </Link>
+          <Link
+            to={`/projects/${projectId}/ai-suggestions`}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '8px 13px',
+              backgroundColor: 'rgba(99, 102, 241, 0.2)',
+              color: '#c7d2fe',
+              borderRadius: 'var(--radius)',
+              fontSize: '13px',
+              fontWeight: 600,
+              textDecoration: 'none',
+            }}
+          >
+            <Sparkles size={14} /> AI Assistant
+          </Link>
+          {outletCtx?.openRunModal && (
+            <button
+              onClick={outletCtx.openRunModal}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '8px 15px',
+                backgroundColor: 'var(--success)',
+                color: '#fff',
+                borderRadius: 'var(--radius)',
+                fontSize: '13px',
+                fontWeight: 600,
+              }}
+            >
+              <PlayCircle size={15} /> Run Test Suite
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Interactive 4-Step Quick Workflow Guide */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+          gap: '12px',
+        }}
+      >
+        {workflowSteps.map((ws) => {
+          const Icon = ws.icon;
+          return (
+            <Link
+              key={ws.step}
+              to={ws.to}
+              className="hover-card"
+              style={{
+                backgroundColor: 'var(--bg-card)',
+                border: `1px solid ${ws.done ? 'rgba(16, 185, 129, 0.35)' : 'var(--border-color)'}`,
+                borderRadius: 'var(--radius-lg)',
+                padding: '14px 16px',
+                textDecoration: 'none',
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: '12px',
+              }}
+            >
+              <div
+                style={{
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '8px',
+                  backgroundColor: ws.done ? 'rgba(16, 185, 129, 0.16)' : 'rgba(59, 130, 246, 0.14)',
+                  color: ws.done ? '#34d399' : '#60a5fa',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                  marginTop: '2px',
+                }}
+              >
+                {ws.done ? <CheckCircle2 size={17} /> : <Icon size={16} />}
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: '11px', fontWeight: 700, color: ws.done ? '#34d399' : 'var(--text-dim)', textTransform: 'uppercase' }}>
+                  Bước {ws.step} {ws.done ? '• Đã sẵn sàng' : ''}
+                </div>
+                <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-main)', marginTop: '2px' }}>
+                  {ws.title}
+                </div>
+                <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '3px', lineHeight: 1.4 }}>
+                  {ws.desc}
+                </div>
+              </div>
+            </Link>
+          );
+        })}
       </div>
 
       {/* Top KPI cards */}
@@ -84,7 +267,7 @@ export const DashboardPage: React.FC = () => {
           value={`${metrics.passRate.toFixed(1)}%`}
           icon={TrendingUp}
           iconColor={metrics.passRate >= 80 ? 'var(--success)' : 'var(--warning)'}
-          subtitle={`${totalExecuted} total assertions`}
+          subtitle={`${totalExecuted} total executions`}
         />
         <MetricCard
           title="Avg Execution Time"
@@ -96,7 +279,7 @@ export const DashboardPage: React.FC = () => {
       </div>
 
       {/* Charts row */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '20px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px' }}>
         {/* Pass/Fail distribution */}
         <div
           style={{
@@ -194,7 +377,7 @@ export const DashboardPage: React.FC = () => {
             />
           </div>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
+          <div className="table-scroll">
             <table>
               <thead>
                 <tr>

@@ -11,7 +11,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.util.UUID;
 
-/** Blocking JPA boundary. Call outside the WebClient event loop; no implicit retry or queue publication. */
+/**
+ * Tầng lưu trữ kết quả vào PostgreSQL (chạy trong giao dịch @Transactional trên luồng boundedElastic).
+ * Mọi kết quả thô (StepResult) đều bắt buộc đi qua TestResultMapper để che [REDACTED] trước khi lưu DB.
+ */
 @Service
 public class TestResultStore {
     private final TestResultRepository repository;
@@ -33,7 +36,7 @@ public class TestResultStore {
         this.mapper = new TestResultMapper(Clock.systemUTC(), redactionMode);
     }
 
-    /** Each invocation inserts a new row. Caller must not retry blindly after an uncertain commit. */
+    /** Che dữ liệu nhạy cảm bằng TestResultMapper rồi chèn ngay 1 bản ghi kết quả mới xuống bảng test_results. */
     @Transactional
     public UUID save(UUID testRunId, UUID testCaseId, String name, String testType, StepResult raw) {
         var safe = mapper.map(testRunId, testCaseId, name, testType, raw);

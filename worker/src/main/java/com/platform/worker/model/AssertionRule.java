@@ -3,7 +3,10 @@ package com.platform.worker.model;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
 
-/** Assertion template fields defined by the TestCase contract; semantics belong to evaluators. */
+/**
+ * DTO mô tả một quy tắc kiểm tra phản hồi (Assertion) gắn với Test Case theo hợp đồng testcase-contract.md:
+ * gồm loại kiểm tra (STATUS_CODE, HEADER, RESPONSE_TIME, JSON_PATH, JSON_SCHEMA), toán tử và giá trị/lược đồ kỳ vọng.
+ */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record AssertionRule(String id, String type, JsonNode expected, String operator,
                             String jsonPath, JsonNode expectedSchema, String description, String headerName) {

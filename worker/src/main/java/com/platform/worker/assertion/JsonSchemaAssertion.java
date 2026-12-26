@@ -24,7 +24,10 @@ import java.util.ArrayDeque;
 import java.util.IdentityHashMap;
 import java.util.Set;
 
-/** Offline Draft 7 validation. No shared library defaults, raw diagnostics or schema cache. */
+/**
+ * Bộ chấm loại 5 (JSON_SCHEMA): đối chiếu toàn bộ cấu trúc, tên trường bắt buộc và kiểu dữ liệu
+ * của thân JSON phản hồi với lược đồ JSON Schema Draft-7 trích xuất từ tài liệu OpenAPI (chạy hoàn toàn offline).
+ */
 public final class JsonSchemaAssertion {
     private static final String DIALECT = "http://json-schema.org/draft-07/schema#";
     private static final Set<String> KEYWORDS = Set.of(
@@ -51,7 +54,7 @@ public final class JsonSchemaAssertion {
     private final JsonSchema metaSchema;
 
     public JsonSchemaAssertion() {
-        // Load only the trusted meta-schema bundled with the existing library, never from its URI.
+        // Chỉ nạp meta-schema Draft-7 đóng gói sẵn trong thư viện, không bao giờ gọi ra Internet để tải schema ngoài
         try (var stream = JsonSchemaFactory.class.getResourceAsStream("/draft-07/schema")) {
             if (stream == null) {
                 throw new IllegalStateException("Bundled Draft 7 meta-schema is unavailable");
@@ -119,7 +122,7 @@ public final class JsonSchemaAssertion {
         }
     }
 
-    /** Bound schema/response work before recursive canonicalization and validation. */
+    /** Kiểm tra ngân sách cấu trúc bằng vòng lặp (tối đa 10.000 nút, độ sâu 256) chống JSON bomb gây tràn ngăn xếp. */
     private void checkStructureBudget(JsonNode root) {
         record Entry(JsonNode node, int depth) { }
         var pending = new ArrayDeque<Entry>();
@@ -206,7 +209,7 @@ public final class JsonSchemaAssertion {
         return config;
     }
 
-    /** Networknt 1.5.1 uses Jackson structural equality inside const/enum and uniqueItems. */
+    /** Chuẩn hóa số JSON (VD: 1.0 và 1 về cùng dạng) để networknt so sánh chính xác trong const/enum/uniqueItems. */
     private JsonNode canonicalNumbers(JsonNode node) {
         if (node.isNumber()) {
             var number = node.decimalValue().stripTrailingZeros();

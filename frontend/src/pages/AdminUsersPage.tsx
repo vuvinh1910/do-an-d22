@@ -5,6 +5,7 @@ import { useToast } from '../context/ToastContext';
 import { userAdminApi } from '../api/userAdminApi';
 import { User } from '../types';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
+import { Pagination } from '../components/common/Pagination';
 
 export const AdminUsersPage: React.FC = () => {
   const { user: currentUser } = useAuth();
@@ -14,6 +15,8 @@ export const AdminUsersPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
   const fetchUsers = async () => {
@@ -67,6 +70,15 @@ export const AdminUsersPage: React.FC = () => {
       return u.email.toLowerCase().includes(q) || (u.fullName || '').toLowerCase().includes(q);
     });
   }, [users, search, statusFilter]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, statusFilter]);
+
+  const paginatedUsers = useMemo(() => {
+    const start = (page - 1) * pageSize;
+    return filteredUsers.slice(start, start + pageSize);
+  }, [filteredUsers, page, pageSize]);
 
   const counts = useMemo(() => {
     let active = 0;
@@ -188,7 +200,7 @@ export const AdminUsersPage: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {filteredUsers.map((u) => {
+                {paginatedUsers.map((u) => {
                   const isSelf = u.id === currentUser?.id;
                   const status = (u.status || 'ACTIVE').toUpperCase();
                   const statusStyle =
@@ -264,6 +276,15 @@ export const AdminUsersPage: React.FC = () => {
               </tbody>
             </table>
           </div>
+        )}
+        {!loading && filteredUsers.length > 0 && (
+          <Pagination
+            currentPage={page}
+            totalItems={filteredUsers.length}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+          />
         )}
       </div>
     </div>

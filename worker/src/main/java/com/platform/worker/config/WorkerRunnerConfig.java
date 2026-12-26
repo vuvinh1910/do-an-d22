@@ -5,6 +5,10 @@ import com.platform.worker.runner.WebClientHttpRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/**
+ * Lớp cấu hình Spring tạo Bean WebClientHttpRunner dùng chung trong Worker,
+ * để tiêm (dependency injection) vào JobExecutionService khi gửi HTTP request.
+ */
 @Configuration
 public class WorkerRunnerConfig {
 

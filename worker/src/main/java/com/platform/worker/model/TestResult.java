@@ -7,7 +7,10 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/** Wire result snapshot. Construct publication-safe instances through TestResultMapper. */
+/**
+ * DTO kết quả thực thi cuối cùng của một Test Case sau khi đã được TestResultMapper lọc và che [REDACTED],
+ * khớp hợp đồng docs/api-contract/result-contract.md (gồm 4 trạng thái: PASSED, FAILED, ERROR, SKIPPED).
+ */
 public record TestResult(UUID testRunId, UUID testCaseId, String name, String testType,
                          Status status, Integer httpStatus, Long responseTimeMs,
                          JsonNode requestSent, JsonNode responseReceived,

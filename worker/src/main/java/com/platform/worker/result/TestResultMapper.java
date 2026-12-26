@@ -18,9 +18,11 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Publication boundary between raw execution snapshots and persisted TestResult DTOs.
- * Supports FULL redaction (conservative default) and SENSITIVE_ONLY redaction (preserves safe
- * diagnostics for UI reporting while masking credentials, tokens, cookies and passwords).
+ * Lớp chuyển đổi và lọc bảo mật giữa kết quả thực thi thô (StepResult) và bản ghi TestResult lưu vào PostgreSQL.
+ * Hỗ trợ 2 chế độ che dữ liệu nhạy cảm:
+ * - FULL: che sạch toàn bộ URL, Header, Body thành [REDACTED] (mức bảo thủ tối đa).
+ * - SENSITIVE_ONLY (mặc định khi chạy Docker): giữ lại thông tin phục vụ debug trên giao diện Web,
+ *   nhưng tự động quét và che [REDACTED] mọi từ khóa nhạy cảm ở cả Header, tham số Query trên URL và thân JSON.
  */
 public final class TestResultMapper {
     public enum RedactionMode {
@@ -29,8 +31,10 @@ public final class TestResultMapper {
     }
 
     private static final String REDACTED = "[REDACTED]";
+    /** Cắt gọn văn bản phản hồi dài quá 8 KB để tránh làm phình cột JSONB trong DB và làm lag trình duyệt. */
     private static final int MAX_DIAGNOSTIC_TEXT_LENGTH = 8192;
     private static final ObjectMapper PARSER = new ObjectMapper();
+    /** 10 từ khóa nhạy cảm được quét không phân biệt hoa/thường và bỏ qua dấu '-' hoặc '_' khi che bí mật. */
     private static final Set<String> SENSITIVE_KEY_FRAGMENTS = Set.of(
             "authorization", "cookie", "token", "secret", "password", "passwd", "apikey", "api_key", "credential", "privatekey"
     );
@@ -50,7 +54,7 @@ public final class TestResultMapper {
         this.mode = mode == null ? RedactionMode.FULL : mode;
     }
 
-    /** Metadata must come from the job, not interpolated request/response values. */
+    /** Chuyển StepResult thô thành TestResult đã kiểm tra tính nhất quán và che ẩn toàn bộ dữ liệu bí mật. */
     public TestResult map(UUID testRunId, UUID testCaseId, String name, String testType, StepResult step) {
         if (step == null || step.status() == null || testCaseId == null
                 || !testCaseId.toString().equals(step.stepId())) {
@@ -164,6 +168,7 @@ public final class TestResultMapper {
         return "One or more assertions failed";
     }
 
+    /** Che giá trị các tham số truy vấn nhạy cảm trên URL (VD: ?api_key=abc -> ?api_key=[REDACTED]). */
     private static String sanitizeUri(URI uri) {
         if (uri == null) {
             return null;
@@ -195,6 +200,7 @@ public final class TestResultMapper {
         return qIdx < 0 ? full : full.substring(0, qIdx + 1) + safeQuery;
     }
 
+    /** Che giá trị các tiêu đề HTTP nhạy cảm (VD: Authorization, X-Api-Token, Cookie -> [REDACTED]). */
     private static ObjectNode sanitizeHeaders(java.util.Map<String, List<String>> headers) {
         ObjectNode node = JsonNodeFactory.instance.objectNode();
         if (headers == null) {
@@ -215,6 +221,7 @@ public final class TestResultMapper {
         return node;
     }
 
+    /** Nếu phản hồi là JSON thì duyệt cây che các trường nhạy cảm; nếu là văn bản thường thì cắt gọn tối đa 8 KB. */
     private static JsonNode sanitizeResponseBody(String body) {
         if (body == null) {
             return JsonNodeFactory.instance.nullNode();
@@ -233,6 +240,7 @@ public final class TestResultMapper {
         return JsonNodeFactory.instance.textNode(body);
     }
 
+    /** Duyệt đệ quy toàn bộ đối tượng/mảng JSON để thay mọi trường có tên nhạy cảm thành [REDACTED]. */
     private static JsonNode sanitizeJson(JsonNode node) {
         if (node == null) {
             return null;
@@ -256,6 +264,7 @@ public final class TestResultMapper {
         return node.deepCopy();
     }
 
+    /** Kiểm tra tên trường/header/query có chứa từ khóa nhạy cảm hay không (chuẩn hóa chữ thường, bỏ '-' và '_'). */
     private static boolean isSensitiveKey(String key) {
         if (key == null) {
             return false;

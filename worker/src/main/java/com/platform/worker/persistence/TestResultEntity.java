@@ -14,7 +14,11 @@ import org.hibernate.type.SqlTypes;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Existing V1 table only; no relationship/lifecycle ownership over backend entities. */
+/**
+ * Thực thể JPA ánh xạ vào bảng test_results trong PostgreSQL (do Backend tạo bằng Flyway).
+ * Worker chỉ lưu kết quả thực thi vào bảng này (ddl-auto: validate) mà không giữ quan hệ JPA sang các bảng khác của Backend.
+ * Các cột request_sent, response_received, assertion_details dùng kiểu JSONB để lưu cấu trúc linh hoạt theo từng API.
+ */
 @Entity
 @Table(name = "test_results")
 public class TestResultEntity {

@@ -22,9 +22,9 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * High-performance, streaming job execution orchestrator.
- * Persists test results in real-time as each step completes, preventing data loss
- * if a job is cancelled or interrupted mid-flight.
+ * Dịch vụ điều phối chính cho một lần chạy kiểm thử (TestExecutionJob).
+ * Áp dụng cơ chế streaming: cứ chạy xong bước nào thì lưu ngay kết quả bước đó xuống PostgreSQL
+ * để giao diện cập nhật tiến độ kịp thời và không mất dữ liệu các bước trước nếu bị gián đoạn giữa chừng.
  */
 @Service
 public class JobExecutionService {
@@ -49,22 +49,28 @@ public class JobExecutionService {
         this.resultStore = Objects.requireNonNull(resultStore, "TestResultStore is required");
     }
 
+    /**
+     * Thực thi trọn bộ các Test Case trong một TestExecutionJob và trả về danh sách ID các TestResult đã lưu.
+     */
     public List<UUID> executeJob(TestExecutionJob job) {
         if (job == null) {
             throw new IllegalArgumentException("TestExecutionJob is required");
         }
 
+        // Lập bảng tra cứu nhanh metadata (tên, loại test) theo ID của từng Test Case
         Map<String, TestExecutionJob.JobTestCase> testCasesById = job.testCases().stream()
                 .collect(Collectors.toMap(tc -> tc.id().toString(), Function.identity()));
 
         Duration timeout = Duration.ofMillis(job.settings().timeoutMs());
         List<SequentialExecution.Step> steps = job.toSteps();
 
+        // Bọc WebClientHttpRunner bên trong RetryingHttpRunner để tự thử lại các phương thức lũy đẳng khi gặp lỗi mạng
         SequentialExecution executor = customExecution != null
                 ? customExecution
                 : new SequentialExecution(new RetryingHttpRunner(runner, job.settings().maxRetries()));
 
-        // Offload blocking JPA persistence from Netty event-loop threads to boundedElastic.
+        // Chạy tuần tự dạng streaming; dùng publishOn(Schedulers.boundedElastic()) để đẩy thao tác lưu JPA (blocking)
+        // sang nhóm luồng riêng, tuyệt đối không làm nghẽn vòng lặp sự kiện non-blocking của Reactor Netty.
         List<UUID> savedResultIds = executor.executeStream(
                 job.environment().baseUrl(),
                 job.environment().variables(),
@@ -77,6 +83,7 @@ public class JobExecutionService {
             if (testCase == null) {
                 throw new IllegalStateException("Step result id not found in job: " + stepResult.stepId());
             }
+            // Che thông tin nhạy cảm ([REDACTED]) và lưu ngay bản ghi kết quả của bước này vào PostgreSQL
             return resultStore.save(
                     job.testRunId(),
                     testCase.id(),

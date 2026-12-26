@@ -31,4 +31,8 @@ export const testrunApi = {
     const res = await api.post<ApiResponse<TestRun>>(`/test-runs/${id}/rerun`);
     return res.data.data;
   },
+
+  deleteTestRun: async (id: string): Promise<void> => {
+    await api.delete(`/test-runs/${id}`);
+  },
 };

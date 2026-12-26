@@ -5,7 +5,10 @@ import com.fasterxml.jackson.databind.JsonNode;
 
 import java.util.Map;
 
-/** Request template from the TestCase contract; values may still contain variables. */
+/**
+ * DTO mẫu yêu cầu HTTP của một Test Case trước khi thế biến (các trường vẫn có thể chứa biểu thức {{ten_bien}}).
+ * Sau khi qua VariableResolver và RequestUriBuilder sẽ chuyển thành ResolvedHttpRequest để gửi đi.
+ */
 public record TestCaseRequest(
         String method,
         String path,

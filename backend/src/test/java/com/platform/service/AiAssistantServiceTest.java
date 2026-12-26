@@ -256,4 +256,101 @@ class AiAssistantServiceTest {
         assertTrue(analysis.getFindings().stream().anyMatch(f -> "SERVER_CRASH_5XX".equals(f.getIssueType())));
         assertTrue(analysis.getFindings().stream().anyMatch(f -> "BROKEN_AUTHENTICATION".equals(f.getIssueType())));
     }
+
+    @Test
+    void explainTestResult_explainsFailedSchemaDriftClearly() throws Exception {
+        UUID runId = UUID.randomUUID();
+        UUID resultId = UUID.randomUUID();
+        UUID tcId = UUID.randomUUID();
+
+        TestRunEntity run = TestRunEntity.builder().id(runId).projectId(projectId).status("FAILED").build();
+        TestCaseEntity tc = TestCaseEntity.builder()
+                .id(tcId)
+                .name("[VALID] GET /api/v1/products/{id}")
+                .testType("VALID")
+                .requestTemplate(objectMapper.readTree("{\"method\":\"GET\",\"path\":\"/api/v1/products/{id}\"}"))
+                .build();
+        TestResultEntity result = TestResultEntity.builder()
+                .id(resultId)
+                .testRunId(runId)
+                .testCaseId(tcId)
+                .status("FAILED")
+                .httpStatus(200)
+                .responseTimeMs(42L)
+                .assertionDetails(objectMapper.readTree("""
+                        [
+                          {"type":"STATUS_CODE","passed":true,"expected":200,"actual":200},
+                          {"type":"JSON_SCHEMA","passed":false,"message":"$.name: is missing"}
+                        ]
+                        """))
+                .errorMessage("JSON_SCHEMA mismatch")
+                .build();
+
+        when(testResultRepository.findById(resultId)).thenReturn(Optional.of(result));
+        when(testRunRepository.findById(runId)).thenReturn(Optional.of(run));
+        when(projectService.getAccessibleProject(projectId, userId)).thenReturn(ProjectEntity.builder().id(projectId).build());
+        when(testCaseRepository.findById(tcId)).thenReturn(Optional.of(tc));
+
+        var explanation = aiAssistantService.explainTestResult(resultId, userId);
+
+        assertEquals("SCHEMA_CONTRACT_DRIFT", explanation.getIssueType());
+        assertEquals("HIGH", explanation.getSeverity());
+        assertEquals(2, explanation.getAssertionExplanations().size());
+        assertNotNull(explanation.getPlainSummary());
+        assertNotNull(explanation.getRecommendation());
+    }
+
+    @Test
+    void explainTestResult_explainsPassedResultAsHealthy() throws Exception {
+        UUID runId = UUID.randomUUID();
+        UUID resultId = UUID.randomUUID();
+        UUID tcId = UUID.randomUUID();
+
+        TestRunEntity run = TestRunEntity.builder().id(runId).projectId(projectId).status("COMPLETED").build();
+        TestCaseEntity tc = TestCaseEntity.builder()
+                .id(tcId)
+                .name("[VALID] POST /api/v1/users")
+                .testType("VALID")
+                .requestTemplate(objectMapper.readTree("{\"method\":\"POST\",\"path\":\"/api/v1/users\"}"))
+                .build();
+        TestResultEntity result = TestResultEntity.builder()
+                .id(resultId)
+                .testRunId(runId)
+                .testCaseId(tcId)
+                .status("PASSED")
+                .httpStatus(201)
+                .responseTimeMs(35L)
+                .assertionDetails(objectMapper.readTree("[{\"type\":\"STATUS_CODE\",\"passed\":true,\"expected\":201,\"actual\":201}]"))
+                .build();
+
+        when(testResultRepository.findById(resultId)).thenReturn(Optional.of(result));
+        when(testRunRepository.findById(runId)).thenReturn(Optional.of(run));
+        when(projectService.getAccessibleProject(projectId, userId)).thenReturn(ProjectEntity.builder().id(projectId).build());
+        when(testCaseRepository.findById(tcId)).thenReturn(Optional.of(tc));
+
+        var explanation = aiAssistantService.explainTestResult(resultId, userId);
+
+        assertEquals("PASSED", explanation.getIssueType());
+        assertEquals("HEALTHY", explanation.getSeverity());
+        assertEquals(1, explanation.getAssertionExplanations().size());
+    }
+
+    @Test
+    void deleteSuggestion_checksWriteAccessAndDeletes() {
+        UUID suggestionId = UUID.randomUUID();
+        AiSuggestionEntity suggestion = AiSuggestionEntity.builder()
+                .id(suggestionId)
+                .projectId(projectId)
+                .operationId(operationId)
+                .status("REJECTED")
+                .build();
+
+        when(aiSuggestionRepository.findById(suggestionId)).thenReturn(Optional.of(suggestion));
+        when(projectService.getAccessibleProject(projectId, userId)).thenReturn(ProjectEntity.builder().id(projectId).build());
+
+        aiAssistantService.deleteSuggestion(suggestionId, userId);
+
+        verify(projectService).requireWriteAccess(projectId, userId);
+        verify(aiSuggestionRepository).delete(suggestion);
+    }
 }

@@ -16,8 +16,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Extraction is all-or-nothing; parsed body is cached across multiple body rules in the same response. */
+/**
+ * Bộ trích xuất dữ liệu từ phản hồi HTTP để truyền biến nối chuỗi (API Chaining) sang bước kế tiếp.
+ * Hoạt động theo nguyên tắc nguyên tử (all-or-nothing): nếu một bước có nhiều quy tắc trích xuất
+ * mà một quy tắc bị lỗi thì hủy toàn bộ, không ghi dở dang vào RuntimeContext.
+ * Thân phản hồi JSON chỉ được parse một lần duy nhất rồi dùng chung cho mọi quy tắc BODY trong bước đó.
+ */
 public final class ResponseExtractor {
+    // Bật BigDecimal/BigInteger để giữ độ chính xác số lớn và STRICT_DUPLICATE_DETECTION để chặn JSON trùng key
     private final ObjectMapper mapper = new ObjectMapper()
             .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
             .enable(DeserializationFeature.USE_BIG_INTEGER_FOR_INTS)
@@ -34,6 +40,11 @@ public final class ResponseExtractor {
                 }
             }).build();
 
+    /**
+     * Thực hiện trích xuất danh sách biến từ phản hồi HTTP:
+     * - Nguồn BODY: dùng Jayway JsonPath xác định (chỉ trỏ đúng 1 giá trị cụ thể, không dùng ký tự đại diện mơ hồ hay hàm).
+     * - Nguồn HEADER: tìm tên tiêu đề không phân biệt hoa/thường và bắt buộc tồn tại duy nhất 1 giá trị.
+     */
     public Map<String, JsonNode> extract(List<ExtractionRule> rules, HttpResponseData response) {
         if (rules == null || response == null) {
             throw new IllegalArgumentException("Extraction rules and response are required");
@@ -55,7 +66,7 @@ public final class ResponseExtractor {
                 }
                 try {
                     var path = JsonPath.compile(rule.jsonPath());
-                    // Reject functions outside quoted property names, as in assertion selectors.
+                    // Chỉ cho phép đường dẫn JSONPath xác định rõ 1 phần tử (isDefinite) và không chứa hàm ngoài chuỗi ngoặc
                     if (!path.isDefinite() || hasFunction(rule.jsonPath())) {
                         throw new IllegalArgumentException();
                     }
@@ -80,6 +91,7 @@ public final class ResponseExtractor {
                         matches.addAll(entries);
                     }
                 });
+                // Bắt buộc chỉ có đúng 1 giá trị header để tránh chọn tùy tiện khi có nhiều header trùng tên
                 if (matches.size() != 1) {
                     throw new IllegalArgumentException("HEADER extraction requires exactly one header value");
                 }

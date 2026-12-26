@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.platform.dto.ai.AiResultExplanationResponse;
 import com.platform.dto.ai.AiRunAnalysisResponse;
 import com.platform.dto.ai.AiSuggestionResponse;
 import com.platform.dto.ai.ApproveAiSuggestionRequest;
@@ -288,6 +289,16 @@ public class AiAssistantService {
     }
 
     @Transactional
+    public void deleteSuggestion(UUID suggestionId, UUID userId) {
+        AiSuggestionEntity suggestion = aiSuggestionRepository.findById(suggestionId)
+                .orElseThrow(() -> new ResourceNotFoundException("AI Suggestion not found with id: " + suggestionId));
+        UUID projectId = resolveProjectId(suggestion);
+        projectService.getAccessibleProject(projectId, userId);
+        projectService.requireWriteAccess(projectId, userId);
+        aiSuggestionRepository.delete(suggestion);
+    }
+
+    @Transactional
     public AiRunAnalysisResponse analyzeTestRun(UUID runId, UUID userId) {
         TestRunEntity run = testRunRepository.findById(runId)
                 .orElseThrow(() -> new ResourceNotFoundException("TestRun not found with id: " + runId));
@@ -360,6 +371,204 @@ public class AiAssistantService {
                 .findings(findings)
                 .analyzedAt(Instant.now())
                 .build();
+    }
+
+    @Transactional(readOnly = true)
+    public AiResultExplanationResponse explainTestResult(UUID resultId, UUID userId) {
+        TestResultEntity result = testResultRepository.findById(resultId)
+                .orElseThrow(() -> new ResourceNotFoundException("TestResult not found: " + resultId));
+        TestRunEntity run = testRunRepository.findById(result.getTestRunId())
+                .orElseThrow(() -> new ResourceNotFoundException("TestRun not found: " + result.getTestRunId()));
+        projectService.getAccessibleProject(run.getProjectId(), userId);
+
+        TestCaseEntity tc = result.getTestCaseId() != null
+                ? testCaseRepository.findById(result.getTestCaseId()).orElse(null)
+                : null;
+
+        String testCaseName = tc != null && tc.getName() != null ? tc.getName() : "Test Case";
+        String testType = tc != null && tc.getTestType() != null ? tc.getTestType() : "UNKNOWN";
+        String endpoint = resolveEndpoint(result, tc);
+        String status = result.getStatus() != null ? result.getStatus().toUpperCase() : "UNKNOWN";
+        long latency = result.getResponseTimeMs() != null ? result.getResponseTimeMs() : 0L;
+        String whatWasTested = describeTestTypeIntent(testType, endpoint);
+        List<String> assertionExplanations = explainAssertions(result.getAssertionDetails());
+
+        String severity;
+        String issueType;
+        String plainSummary;
+        String rootCause;
+        String recommendation;
+
+        if ("PASSED".equals(status)) {
+            severity = "HEALTHY";
+            issueType = "PASSED";
+            plainSummary = String.format(
+                    "Ca kiểm thử ĐẠT: API %s trả về HTTP %s trong %d ms và thỏa mãn toàn bộ %d tiêu chí kiểm tra.",
+                    endpoint,
+                    result.getHttpStatus() != null ? result.getHttpStatus() : "OK",
+                    latency,
+                    assertionExplanations.size()
+            );
+            rootCause = "Phản hồi thực tế khớp hoàn toàn với đặc tả OpenAPI và các quy tắc Assertion đã cấu hình.";
+            recommendation = latency > 1000
+                    ? "Chức năng đúng nhưng thời gian phản hồi (" + latency + " ms) khá chậm — cân nhắc tối ưu truy vấn DB hoặc thêm cache."
+                    : "Không cần sửa lỗi. Có thể giữ ca kiểm thử này trong bộ Regression để chống lỗi hồi quy.";
+        } else if ("SKIPPED".equals(status)) {
+            severity = "MEDIUM";
+            issueType = "SKIPPED";
+            plainSummary = "Ca kiểm thử BỊ BỎ QUA (SKIPPED) do bước trước đó trong chuỗi đã thất bại hoặc phiên chạy bị dừng sớm.";
+            rootCause = result.getErrorMessage() != null
+                    ? result.getErrorMessage()
+                    : "Bật tùy chọn stopOnFirstFailure hoặc bước nguồn trong API Chaining không trích xuất được biến cần thiết.";
+            recommendation = "Kiểm tra và sửa lỗi ở các bước đứng trước trong Test Suite trước khi chạy lại bước này.";
+        } else {
+            Map<UUID, TestCaseEntity> map = tc != null ? Map.of(tc.getId(), tc) : Map.of();
+            List<AiRunAnalysisResponse.Finding> findings = buildHeuristicFindings(List.of(result), map);
+            AiRunAnalysisResponse.Finding f = findings.get(0);
+            severity = f.getSeverity();
+            issueType = f.getIssueType();
+            plainSummary = buildPlainFailureSummary(issueType, endpoint, testType, result.getHttpStatus(), latency);
+            rootCause = buildLocalizedRootCause(issueType, f.getRootCause(), result);
+            recommendation = buildLocalizedRecommendation(issueType, f.getRecommendation());
+        }
+
+        String modelUsed = HEURISTIC_MODEL;
+        if (isExternalLlmConfigured()) {
+            try {
+                JsonNode llmJson = invokeExternalLlmForResultExplanation(
+                        testCaseName, testType, endpoint, status, result, assertionExplanations
+                );
+                if (llmJson != null && llmJson.isObject()) {
+                    if (llmJson.hasNonNull("plainSummary") && !llmJson.get("plainSummary").asText().isBlank()) {
+                        plainSummary = llmJson.get("plainSummary").asText();
+                    }
+                    if (llmJson.hasNonNull("rootCause") && !llmJson.get("rootCause").asText().isBlank()) {
+                        rootCause = llmJson.get("rootCause").asText();
+                    }
+                    if (llmJson.hasNonNull("recommendation") && !llmJson.get("recommendation").asText().isBlank()) {
+                        recommendation = llmJson.get("recommendation").asText();
+                    }
+                    modelUsed = aiModel;
+                }
+            } catch (Exception ex) {
+                log.warn("External LLM result explanation failed, falling back to heuristic: {}", ex.getMessage());
+            }
+        }
+
+        return AiResultExplanationResponse.builder()
+                .testResultId(result.getId())
+                .testRunId(result.getTestRunId())
+                .testCaseName(testCaseName)
+                .testType(testType)
+                .endpoint(endpoint)
+                .status(status)
+                .severity(severity)
+                .issueType(issueType)
+                .plainSummary(plainSummary)
+                .whatWasTested(whatWasTested)
+                .rootCause(rootCause)
+                .recommendation(recommendation)
+                .assertionExplanations(assertionExplanations)
+                .modelUsed(modelUsed)
+                .analyzedAt(Instant.now())
+                .build();
+    }
+
+    private String describeTestTypeIntent(String testType, String endpoint) {
+        return switch (testType.toUpperCase()) {
+            case "VALID" -> "Kiểm tra luồng chuẩn (Happy Path) của " + endpoint + " với dữ liệu hợp lệ đúng theo đặc tả OpenAPI.";
+            case "BOUNDARY" -> "Kiểm tra giá trị biên (nhỏ hơn min, lớn hơn max hoặc độ dài sát ngưỡng) để chắc chắn API chặn đúng dữ liệu vượt biên.";
+            case "NEGATIVE" -> "Kiểm tra khả năng từ chối dữ liệu sai nghiệp vụ / sai định dạng / ID không tồn tại của " + endpoint + ".";
+            case "MISSING_REQUIRED" -> "Cố tình bỏ trống trường bắt buộc để kiểm tra API có trả 400 thay vì sập server (500) hay không.";
+            case "TYPE_ERROR" -> "Gửi sai kiểu dữ liệu (ví dụ gửi chữ vào trường số) để kiểm tra khả năng ép kiểu và validate của API.";
+            case "AUTH" -> "Kiểm tra bảo mật xác thực: gọi " + endpoint + " khi thiếu token hoặc token sai phải bị từ chối (401/403).";
+            default -> "Thực thi yêu cầu tới " + endpoint + " và đối chiếu phản hồi thực tế với các quy tắc Assertion.";
+        };
+    }
+
+    private List<String> explainAssertions(JsonNode details) {
+        List<String> lines = new ArrayList<>();
+        if (details == null || !details.isArray()) {
+            return lines;
+        }
+        for (JsonNode item : details) {
+            boolean passed = item.path("passed").asBoolean(false);
+            String type = item.path("type").asText("ASSERTION").toUpperCase();
+            String expected = item.has("expected") && !item.get("expected").isNull() ? item.get("expected").toString() : "—";
+            String actual = item.has("actual") && !item.get("actual").isNull() ? item.get("actual").toString() : "—";
+            String msg = item.path("message").asText("");
+            String icon = passed ? "✓ Đạt" : "✗ Sai";
+            String desc = switch (type) {
+                case "STATUS_CODE" -> String.format("[%s] Mã HTTP: kỳ vọng %s, thực tế nhận %s.", icon, expected, actual);
+                case "RESPONSE_TIME" -> String.format("[%s] Tốc độ phản hồi: yêu cầu <= %s ms, thực tế %s ms.", icon, expected, actual);
+                case "HEADER" -> String.format("[%s] HTTP Header: %s (kỳ vọng %s, thực tế %s).", icon, msg.isBlank() ? "đối chiếu tiêu đề" : msg, expected, actual);
+                case "JSON_PATH" -> String.format("[%s] Trường JSON (JSONPath): %s (kỳ vọng %s, thực tế %s).", icon, msg.isBlank() ? "đối chiếu giá trị" : msg, expected, actual);
+                case "JSON_SCHEMA" -> passed
+                        ? "[✓ Đạt] Cấu trúc JSON Schema: phản hồi khớp 100% lược đồ OpenAPI Draft-7."
+                        : "[✗ Sai] Cấu trúc JSON Schema: phản hồi bị lệch tên trường, thiếu trường bắt buộc hoặc sai kiểu dữ liệu (" + truncate(msg, 180) + ").";
+                default -> String.format("[%s] %s: %s (kỳ vọng %s, thực tế %s).", icon, type, msg, expected, actual);
+            };
+            lines.add(desc);
+        }
+        return lines;
+    }
+
+    private String buildPlainFailureSummary(String issueType, String endpoint, String testType, Integer httpStatus, long latency) {
+        String code = httpStatus != null ? "HTTP " + httpStatus : "không nhận được phản hồi";
+        return switch (issueType) {
+            case "SERVER_CRASH_5XX" -> String.format("Lỗi NGHIÊM TRỌNG (Sập Server): API %s trả về %s khi chạy test %s (%d ms).", endpoint, code, testType, latency);
+            case "BROKEN_AUTHENTICATION" -> String.format("Lỗ hổng BẢO MẬT: API %s đáng lẽ phải chặn truy cập trái phép (401/403) nhưng lại cho qua với %s.", endpoint, code);
+            case "SCHEMA_CONTRACT_DRIFT" -> String.format("Lệch hợp đồng API (Schema Drift): API %s trả %s nhưng cấu trúc JSON không khớp đặc tả OpenAPI.", endpoint, code);
+            case "MISSING_INPUT_VALIDATION" -> String.format("Thiếu kiểm tra dữ liệu đầu vào: API %s lại chấp nhận dữ liệu xấu (%s) và trả %s thay vì báo lỗi 400.", endpoint, testType, code);
+            case "EXECUTION_ERROR" -> String.format("Không thể gửi yêu cầu tới %s do lỗi mạng, hết thời gian chờ hoặc thiếu biến môi trường {{...}}.", endpoint);
+            default -> String.format("Ca kiểm thử THẤT BẠI tại %s: nhận %s (%d ms), có tiêu chí Assertion không khớp kỳ vọng.", endpoint, code, latency);
+        };
+    }
+
+    private String buildLocalizedRootCause(String issueType, String fallbackRootCause, TestResultEntity result) {
+        return switch (issueType) {
+            case "SERVER_CRASH_5XX" -> "Máy chủ đích gặp ngoại lệ chưa được xử lý (ví dụ NullPointerException khi thiếu trường bắt buộc) nên ném lỗi 5xx. Chi tiết: " + (result.getErrorMessage() != null ? result.getErrorMessage() : fallbackRootCause);
+            case "BROKEN_AUTHENTICATION" -> "Route này chưa gắn bộ lọc xác thực hoặc bỏ sót kiểm tra JWT/API Key trước khi chạy logic xử lý.";
+            case "SCHEMA_CONTRACT_DRIFT" -> "JSON trả về từ API bị đổi tên trường, thiếu trường required hoặc sai kiểu dữ liệu (ví dụ trả chuỗi thay vì số) so với file OpenAPI.";
+            case "MISSING_INPUT_VALIDATION" -> "Controller/DTO của API đích chưa bật ràng buộc kiểm tra đầu vào (@Valid, @Min, @Max, @NotBlank, @Email) nên dữ liệu không hợp lệ vẫn lọt qua.";
+            case "EXECUTION_ERROR" -> "Worker không thể hoàn tất HTTP request. Chi tiết: " + (result.getErrorMessage() != null ? result.getErrorMessage() : "Kiểm tra lại baseUrl môi trường hoặc biến {{...}} chưa được khai báo.");
+            default -> fallbackRootCause;
+        };
+    }
+
+    private String buildLocalizedRecommendation(String issueType, String fallbackRecommendation) {
+        return switch (issueType) {
+            case "SERVER_CRASH_5XX" -> "Thêm @Valid + Bean Validation (@NotNull, @NotBlank) cho Request DTO và cấu hình @RestControllerAdvice để bắt lỗi trả về HTTP 400 thay vì 500.";
+            case "BROKEN_AUTHENTICATION" -> "Kiểm tra cấu hình Spring Security / Auth Middleware trên endpoint này và đảm bảo từ chối bằng HTTP 401/403 khi thiếu hoặc sai token.";
+            case "SCHEMA_CONTRACT_DRIFT" -> "Đối chiếu Response DTO của Backend với file OpenAPI: đồng bộ lại tên trường và kiểu dữ liệu JSON (hoặc cập nhật lại spec OpenAPI nếu API đã chủ động thay đổi).";
+            case "MISSING_INPUT_VALIDATION" -> "Bổ sung annotation kiểm tra (@Min, @Max, @Size, @Email, @NotNull) trên DTO đầu vào và gắn @Valid ở tham số Controller để trả HTTP 400.";
+            case "EXECUTION_ERROR" -> "Kiểm tra Environment Base URL có đang hoạt động không, và kiểm tra mọi biến {{ten_bien}} đã có trong Environment Variables hoặc đã trích xuất thành công ở bước trước.";
+            default -> fallbackRecommendation;
+        };
+    }
+
+    private JsonNode invokeExternalLlmForResultExplanation(
+            String testCaseName,
+            String testType,
+            String endpoint,
+            String status,
+            TestResultEntity result,
+            List<String> assertionExplanations
+    ) throws Exception {
+        String systemPrompt = "You are a helpful API QA assistant. Explain a single API test execution result in clear Vietnamese for developers and testers. "
+                + "Return ONLY a valid JSON object with keys: plainSummary (string, 1-2 sentences), rootCause (string), recommendation (string).";
+        String userPrompt = "TestCase: " + testCaseName
+                + "\nType: " + testType
+                + "\nEndpoint: " + endpoint
+                + "\nStatus: " + status
+                + "\nHTTP Status: " + result.getHttpStatus()
+                + "\nLatency(ms): " + result.getResponseTimeMs()
+                + "\nError: " + result.getErrorMessage()
+                + "\nAssertions: " + assertionExplanations
+                + "\nRequest: " + truncate(String.valueOf(result.getRequestSent()), 1200)
+                + "\nResponse: " + truncate(String.valueOf(result.getResponseReceived()), 1200);
+        String content = callOpenAiCompatibleChat(systemPrompt, userPrompt);
+        return objectMapper.readTree(stripCodeFence(content));
     }
 
     private boolean isExternalLlmConfigured() {

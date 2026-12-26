@@ -7,11 +7,14 @@ import { useToast } from '../context/ToastContext';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
 import { EmptyState } from '../components/common/EmptyState';
 import { Modal } from '../components/common/Modal';
+import { Pagination } from '../components/common/Pagination';
 
 export const ProjectsPage: React.FC = () => {
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(9);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
@@ -91,6 +94,8 @@ export const ProjectsPage: React.FC = () => {
       p.name.toLowerCase().includes(search.toLowerCase()) ||
       (p.description || '').toLowerCase().includes(search.toLowerCase())
   );
+  const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)));
+  const pagedProjects = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   return (
     <div style={{ maxWidth: '1240px', margin: '0 auto', padding: '32px 24px' }}>
@@ -128,7 +133,10 @@ export const ProjectsPage: React.FC = () => {
           type="text"
           placeholder="Search projects..."
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setPage(1);
+          }}
           style={{ paddingLeft: '36px' }}
         />
       </div>
@@ -148,6 +156,7 @@ export const ProjectsPage: React.FC = () => {
           onAction={search ? undefined : openCreateModal}
         />
       ) : (
+        <>
         <div
           style={{
             display: 'grid',
@@ -155,9 +164,10 @@ export const ProjectsPage: React.FC = () => {
             gap: '20px',
           }}
         >
-          {filtered.map((project) => (
+          {pagedProjects.map((project) => (
             <div
               key={project.id}
+              className="hover-card"
               onClick={() => navigate(`/projects/${project.id}/dashboard`)}
               style={{
                 backgroundColor: 'var(--bg-card)',
@@ -169,7 +179,6 @@ export const ProjectsPage: React.FC = () => {
                 flexDirection: 'column',
                 justifyContent: 'space-between',
                 gap: '16px',
-                transition: 'transform 0.15s ease, border-color 0.15s ease',
               }}
             >
               <div>
@@ -263,6 +272,19 @@ export const ProjectsPage: React.FC = () => {
             </div>
           ))}
         </div>
+        {filtered.length > pageSize && (
+          <div className="card" style={{ marginTop: '20px', overflow: 'hidden' }}>
+            <Pagination
+              currentPage={safePage}
+              totalItems={filtered.length}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+              pageSizeOptions={[9, 18, 36]}
+            />
+          </div>
+        )}
+        </>
       )}
 
       <Modal

@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { Sparkles, CheckCircle2, XCircle, Eye, Bot } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useParams, useSearchParams } from 'react-router-dom';
+import { Sparkles, CheckCircle2, XCircle, Eye, Bot, Search, CheckCheck, Trash2 } from 'lucide-react';
 import { aiApi } from '../api/aiApi';
 import { explorerApi } from '../api/explorerApi';
 import { suiteApi } from '../api/suiteApi';
@@ -10,10 +10,13 @@ import { LoadingSpinner } from '../components/common/LoadingSpinner';
 import { EmptyState } from '../components/common/EmptyState';
 import { Badge } from '../components/common/Badge';
 import { Modal } from '../components/common/Modal';
+import { Pagination } from '../components/common/Pagination';
 import { formatDateTime, renderTestTypeBadge } from '../utils/formatters';
 
 export const AiSuggestionsPage: React.FC = () => {
   const { id: projectId } = useParams<{ id: string }>();
+  const [searchParams] = useSearchParams();
+  const initialOpId = searchParams.get('opId') || '';
   const { showToast } = useToast();
 
   const [suggestions, setSuggestions] = useState<AiSuggestion[]>([]);
@@ -26,9 +29,13 @@ export const AiSuggestionsPage: React.FC = () => {
   const [generating, setGenerating] = useState(false);
 
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'>('ALL');
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [approveSuiteId, setApproveSuiteId] = useState('');
   const [inspectItem, setInspectItem] = useState<AiSuggestion | null>(null);
   const [processingId, setProcessingId] = useState<string | null>(null);
+  const [bulkApproving, setBulkApproving] = useState(false);
 
   const loadData = async () => {
     if (!projectId) return;
@@ -43,7 +50,8 @@ export const AiSuggestionsPage: React.FC = () => {
       setOperations(opsList);
       setSuites(suiteList);
       if (opsList.length > 0 && !selectedOpId) {
-        setSelectedOpId(opsList[0].id);
+        const matched = initialOpId && opsList.some((o) => o.id === initialOpId) ? initialOpId : opsList[0].id;
+        setSelectedOpId(matched);
       }
       if (suiteList.length > 0 && !approveSuiteId) {
         setApproveSuiteId(suiteList[0].id);
@@ -107,10 +115,82 @@ export const AiSuggestionsPage: React.FC = () => {
     }
   };
 
+  const handleDelete = async (item: AiSuggestion) => {
+    if (!window.confirm(`Xóa đề xuất AI "${item.suggestedCase?.name || ''}"?`)) return;
+    setProcessingId(item.id);
+    try {
+      await aiApi.deleteSuggestion(item.id);
+      showToast('Đã xóa đề xuất AI', 'success');
+      setSuggestions((prev) => prev.filter((s) => s.id !== item.id));
+    } catch (err: any) {
+      showToast(err.response?.data?.message || 'Không thể xóa đề xuất AI', 'error');
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  const handleClearRejected = async () => {
+    const rejectedItems = suggestions.filter((s) => s.status === 'REJECTED');
+    if (rejectedItems.length === 0) return;
+    if (!window.confirm(`Xóa toàn bộ ${rejectedItems.length} đề xuất AI đã từ chối?`)) return;
+    setBulkApproving(true);
+    try {
+      for (const item of rejectedItems) {
+        await aiApi.deleteSuggestion(item.id);
+      }
+      showToast(`Đã dọn ${rejectedItems.length} đề xuất bị từ chối`, 'success');
+      await loadData();
+    } catch (err: any) {
+      showToast(err.response?.data?.message || 'Không thể xóa hết đề xuất', 'error');
+    } finally {
+      setBulkApproving(false);
+    }
+  };
+
+  useEffect(() => {
+    setPage(1);
+  }, [statusFilter, search]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return suggestions.filter((s) => {
+      if (statusFilter !== 'ALL' && s.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        (s.suggestedCase?.name || '').toLowerCase().includes(q) ||
+        (s.operationPath || '').toLowerCase().includes(q) ||
+        (s.rationale || '').toLowerCase().includes(q)
+      );
+    });
+  }, [suggestions, statusFilter, search]);
+
+  const paginatedSuggestions = useMemo(() => {
+    const start = (page - 1) * pageSize;
+    return filtered.slice(start, start + pageSize);
+  }, [filtered, page, pageSize]);
+
+  const pendingItems = useMemo(() => filtered.filter((s) => s.status === 'PENDING'), [filtered]);
+
+  const handleApproveAllPending = async () => {
+    if (pendingItems.length === 0) return;
+    setBulkApproving(true);
+    try {
+      for (const item of pendingItems) {
+        await aiApi.approveSuggestion(item.id, approveSuiteId || undefined);
+      }
+      showToast(`Đã duyệt nhanh ${pendingItems.length} đề xuất AI!`, 'success');
+      await loadData();
+    } catch (err: any) {
+      showToast(err.response?.data?.message || 'Failed to approve some suggestions', 'error');
+    } finally {
+      setBulkApproving(false);
+    }
+  };
+
   if (loading) return <LoadingSpinner message="Loading AI Assistant & suggestions..." />;
 
-  const filtered = suggestions.filter((s) => statusFilter === 'ALL' || s.status === statusFilter);
   const pendingCount = suggestions.filter((s) => s.status === 'PENDING').length;
+  const rejectedCount = suggestions.filter((s) => s.status === 'REJECTED').length;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
@@ -188,7 +268,7 @@ export const AiSuggestionsPage: React.FC = () => {
 
       {/* Filter & Target Suite Bar */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-        <div style={{ display: 'flex', gap: '8px' }}>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
           {(['ALL', 'PENDING', 'APPROVED', 'REJECTED'] as const).map((st) => (
             <button
               key={st}
@@ -205,16 +285,26 @@ export const AiSuggestionsPage: React.FC = () => {
               {st}
             </button>
           ))}
+          <div style={{ position: 'relative', width: '230px' }}>
+            <Search size={14} color="var(--text-dim)" style={{ position: 'absolute', left: '10px', top: '10px' }} />
+            <input
+              type="text"
+              placeholder="Tìm đề xuất AI..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              style={{ paddingLeft: '30px', fontSize: '13px', paddingTop: '6px', paddingBottom: '6px' }}
+            />
+          </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <span style={{ fontSize: '12px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
             On Approve, add to Suite:
           </span>
           <select
             value={approveSuiteId}
             onChange={(e) => setApproveSuiteId(e.target.value)}
-            style={{ width: '240px' }}
+            style={{ width: '220px' }}
           >
             <option value="">Project Test Cases Only (No Suite)</option>
             {suites.map((s) => (
@@ -223,6 +313,46 @@ export const AiSuggestionsPage: React.FC = () => {
               </option>
             ))}
           </select>
+          {pendingItems.length > 1 && (
+            <button
+              type="button"
+              onClick={handleApproveAllPending}
+              disabled={bulkApproving}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                padding: '7px 12px',
+                backgroundColor: 'var(--success)',
+                color: '#fff',
+                borderRadius: 'var(--radius)',
+                fontSize: '12px',
+                fontWeight: 600,
+              }}
+            >
+              <CheckCheck size={14} /> {bulkApproving ? 'Approving...' : `Approve All (${pendingItems.length})`}
+            </button>
+          )}
+          {rejectedCount > 0 && (
+            <button
+              type="button"
+              onClick={handleClearRejected}
+              disabled={bulkApproving}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                padding: '7px 12px',
+                backgroundColor: 'rgba(239, 68, 68, 0.14)',
+                color: '#fca5a5',
+                borderRadius: 'var(--radius)',
+                fontSize: '12px',
+                fontWeight: 600,
+              }}
+            >
+              <Trash2 size={14} /> Clear Rejected ({rejectedCount})
+            </button>
+          )}
         </div>
       </div>
 
@@ -235,7 +365,7 @@ export const AiSuggestionsPage: React.FC = () => {
         />
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          {filtered.map((item) => (
+          {paginatedSuggestions.map((item) => (
             <div
               key={item.id}
               className="card"
@@ -332,6 +462,24 @@ export const AiSuggestionsPage: React.FC = () => {
                       </button>
                     </>
                   )}
+
+                  <button
+                    onClick={() => handleDelete(item)}
+                    disabled={processingId === item.id}
+                    title="Xóa đề xuất AI này"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      padding: '6px 9px',
+                      backgroundColor: 'rgba(239,68,68,0.1)',
+                      color: '#f87171',
+                      borderRadius: '6px',
+                      fontSize: '12px',
+                    }}
+                  >
+                    <Trash2 size={14} />
+                  </button>
                 </div>
               </div>
 
@@ -342,6 +490,15 @@ export const AiSuggestionsPage: React.FC = () => {
               )}
             </div>
           ))}
+          <div className="card" style={{ overflow: 'hidden' }}>
+            <Pagination
+              currentPage={page}
+              totalItems={filtered.length}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+            />
+          </div>
         </div>
       )}
 

@@ -30,7 +30,7 @@ public class TestRunEntity {
     @Column(name = "project_id", nullable = false)
     private UUID projectId;
 
-    @Column(name = "environment_id", nullable = false)
+    @Column(name = "environment_id")
     private UUID environmentId;
 
     @Column(name = "suite_id")

@@ -27,9 +27,15 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
-/** One cold HTTP exchange per subscription. Does not decide assertion/test-result status. */
+/**
+ * Bộ gửi HTTP request bất đồng bộ sử dụng Spring WebClient (Reactor Netty).
+ * Lớp này chỉ chịu trách nhiệm gửi HTTP, đo thời gian phản hồi theo mili giây và gom kết quả thô (HttpResponseData),
+ * không tự chấm Assertion hay quyết định PASSED/FAILED.
+ * Điểm quan trọng: giữ trọn vẹn mã trạng thái 4xx/5xx cùng thân JSON (không ném exception mất body như RestTemplate).
+ */
 public final class WebClientHttpRunner {
 
+    /** Giới hạn tối đa dung lượng 1 phản hồi đọc vào RAM (1 MB) để tránh tràn bộ nhớ (OutOfMemoryError). */
     private static final int MAX_RESPONSE_BYTES = 1024 * 1024;
     private final ObjectMapper mapper;
     private final WebClient client;
@@ -48,6 +54,10 @@ public final class WebClientHttpRunner {
         }
         this.mapper = mapper;
         this.maxResponseBytes = maxResponseBytes;
+        // Cấu hình Netty HTTP Client:
+        // - followRedirect(false): không tự nhảy theo 301/302 để giữ nguyên mã trạng thái gốc cho Assertion chấm & tránh SSRF.
+        // - disableRetry(true): tắt retry ngầm của Netty để kiểm soát hoàn toàn bằng RetryingHttpRunner (cấm retry POST).
+        // - CONNECT_TIMEOUT_MILLIS = 10_000 (10s): tránh treo kết nối TCP vô hạn khi máy chủ đích không phản hồi.
         HttpClient transport = HttpClient.newConnection()
                 .followRedirect(false).disableRetry(true).compress(false)
                 .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, 10_000);
@@ -57,7 +67,10 @@ public final class WebClientHttpRunner {
                 .build();
     }
 
-    /** Configuration errors throw immediately; execution failures are returned as response data. */
+    /**
+     * Thực thi một yêu cầu HTTP và trả về Mono<HttpResponseData>.
+     * Lỗi cấu hình đầu vào sẽ ném ngoại lệ ngay; còn lỗi chạy mạng/timeout/vượt dung lượng được gói thành HttpResponseData có trường error.
+     */
     public Mono<HttpResponseData> execute(ResolvedHttpRequest request, Duration timeout) {
         if (request == null) {
             throw new IllegalArgumentException("Resolved request is required");
@@ -69,6 +82,7 @@ public final class WebClientHttpRunner {
         validateRequest(request);
         byte[] body = serializeBody(request.body());
         return Mono.defer(() -> {
+            // Dùng System.nanoTime() (đồng hồ đơn điệu) để đo độ trễ chính xác, không bị ảnh hưởng khi đồng hồ hệ thống đổi giờ
             long start = System.nanoTime();
             ExchangeState state = new ExchangeState();
             WebClient.RequestBodySpec spec = client.method(request.method()).uri(request.uri())
@@ -77,8 +91,8 @@ public final class WebClientHttpRunner {
             return outgoing.exchangeToMono(response -> {
                 state.headers = response.headers().asHttpHeaders();
                 state.status = response.statusCode().value();
-                // Read raw buffers: codec selection parses Content-Type before byte[] decoding,
-                // which would prevent us handling invalid charset and empty bodies consistently.
+                // Đọc trực tiếp buffer byte thô (có giới hạn maxResponseBytes) và tự giải phóng bộ nhớ trong khối finally
+                // để kiểm soát chặt charset lỗi và thân phản hồi rỗng (như 204 No Content).
                 return DataBufferUtils.join(response.body(BodyExtractors.toDataBuffers()), maxResponseBytes)
                         .map(buffer -> {
                             try {
@@ -100,8 +114,8 @@ public final class WebClientHttpRunner {
         });
     }
 
+    /** Giải mã mảng byte phản hồi sang chuỗi theo charset trong Content-Type (mặc định UTF-8); trả chuỗi rỗng nếu 0 byte. */
     private static String decode(byte[] bytes, HttpHeaders headers) {
-        // No bytes (including HEAD/204) means no text to decode, regardless of declared charset.
         if (bytes.length == 0) {
             return "";
         }
@@ -122,6 +136,7 @@ public final class WebClientHttpRunner {
         }
     }
 
+    /** Kiểm tra tính hợp lệ của phương thức HTTP (cấm CONNECT) và tên/giá trị Header (cấm ghi đè Host, Content-Length, Transfer-Encoding). */
     private void validateRequest(ResolvedHttpRequest request) {
         if (!request.method().name().matches("[!#$%&'*+.^_`|~0-9A-Za-z-]+")
                 || "CONNECT".equalsIgnoreCase(request.method().name())) {
@@ -157,13 +172,13 @@ public final class WebClientHttpRunner {
         return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
     }
 
-    /** Confined to one subscription, never shared between executions. */
+    /** Trạng thái nội bộ của riêng một lần gọi HTTP, không bao giờ dùng chung giữa các lần chạy. */
     private static final class ExchangeState {
         private volatile Integer status;
         private Map<String, List<String>> headers = Map.of();
 
         private HttpResponseData result(String body, long elapsed, String error) {
-            // Volatile status publishes the headers to the timeout scheduler as one known response.
+            // Biến status là volatile giúp đồng bộ trạng thái/headers an toàn khi luồng timeout xảy ra
             Integer knownStatus = status;
             return new HttpResponseData(knownStatus, knownStatus == null ? Map.of() : headers, body, elapsed, error);
         }

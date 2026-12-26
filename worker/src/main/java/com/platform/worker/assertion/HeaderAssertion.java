@@ -9,7 +9,10 @@ import com.platform.worker.model.HttpResponseData;
 
 import java.util.regex.Pattern;
 
-/** Case-insensitive field-name lookup, without splitting or joining raw field values. */
+/**
+ * Bộ chấm loại 2 (HEADER): kiểm tra sự tồn tại và nội dung tiêu đề HTTP phản hồi.
+ * Tìm kiếm tên tiêu đề không phân biệt chữ hoa/thường và hỗ trợ 3 toán tử: EQUALS, CONTAINS, NOT_NULL.
+ */
 public final class HeaderAssertion {
     private static final Pattern FIELD_NAME = Pattern.compile("[!#$%&'*+.^_`|~0-9A-Za-z-]+");
 

@@ -81,8 +81,9 @@ public class DashboardService {
             String suiteName = run.getSuiteId() != null
                     ? testSuiteRepository.findById(run.getSuiteId()).map(TestSuiteEntity::getName).orElse("Ad-hoc")
                     : "Ad-hoc";
-            String envName = environmentRepository.findById(run.getEnvironmentId())
-                    .map(EnvironmentEntity::getName).orElse("N/A");
+            String envName = run.getEnvironmentId() != null
+                    ? environmentRepository.findById(run.getEnvironmentId()).map(EnvironmentEntity::getName).orElse("Deleted Environment")
+                    : "Deleted Environment";
 
             int total = run.getTotalTests() != null ? run.getTotalTests() : 0;
             int passed = run.getPassedTests() != null ? run.getPassedTests() : 0;

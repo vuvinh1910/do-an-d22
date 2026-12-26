@@ -3,7 +3,10 @@ package com.platform.worker.model;
 import java.util.List;
 import java.util.Map;
 
-/** Raw runner output, not TestResult. Read failures may retain known status/headers and partial body. */
+/**
+ * DTO lưu phản hồi HTTP thô do WebClientHttpRunner trả về (mã HTTP, headers, thân phản hồi, thời gian phản hồi ms,
+ * và trường error nếu gặp lỗi kết nối mạng/timeout). Đây là dữ liệu nội bộ để đưa vào AssertionEngine và ResponseExtractor.
+ */
 public record HttpResponseData(
         Integer statusCode,
         Map<String, List<String>> headers,

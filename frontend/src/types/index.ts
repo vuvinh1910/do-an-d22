@@ -340,6 +340,24 @@ export interface AiRunAnalysis {
   analyzedAt: string;
 }
 
+export interface AiResultExplanation {
+  testResultId: string;
+  testRunId: string;
+  testCaseName: string;
+  testType: string;
+  endpoint: string;
+  status: string;
+  severity: 'HEALTHY' | 'MEDIUM' | 'HIGH' | 'CRITICAL' | string;
+  issueType: string;
+  plainSummary: string;
+  whatWasTested: string;
+  rootCause: string;
+  recommendation: string;
+  assertionExplanations: string[];
+  modelUsed: string;
+  analyzedAt: string;
+}
+
 // Project Members
 export interface ProjectMember {
   id: string;

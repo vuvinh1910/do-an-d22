@@ -1,5 +1,5 @@
 import api from './client';
-import { AiRunAnalysis, AiSuggestion, ApiResponse, TestCase } from '../types';
+import { AiResultExplanation, AiRunAnalysis, AiSuggestion, ApiResponse, TestCase } from '../types';
 
 export const aiApi = {
   generateSuggestions: async (
@@ -32,8 +32,17 @@ export const aiApi = {
     return res.data.data;
   },
 
+  deleteSuggestion: async (suggestionId: string): Promise<void> => {
+    await api.delete(`/ai-suggestions/${suggestionId}`);
+  },
+
   analyzeTestRun: async (runId: string): Promise<AiRunAnalysis> => {
     const res = await api.post<ApiResponse<AiRunAnalysis>>(`/test-runs/${runId}/ai-analysis`);
+    return res.data.data;
+  },
+
+  explainTestResult: async (resultId: string): Promise<AiResultExplanation> => {
+    const res = await api.post<ApiResponse<AiResultExplanation>>(`/test-results/${resultId}/ai-explain`);
     return res.data.data;
   },
 };

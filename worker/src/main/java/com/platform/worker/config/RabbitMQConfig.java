@@ -15,10 +15,11 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Enterprise AMQP Topology:
- * - Direct exchange for jobs & results
- * - Dead Letter Exchange (DLX) & Queue (DLQ) for poison pill isolation
- * - Result queue declared for Platform integration
+ * Cấu hình hạ tầng hàng đợi RabbitMQ (AMQP 0-9-1) cho dịch vụ Worker:
+ * - Exchange chính (DirectExchange) định tuyến chính xác theo routing key vào hàng đợi thực thi.
+ * - Dead-Letter Exchange (DLX) và Dead-Letter Queue (DLQ) để cô lập gói tin lỗi cấu trúc (poison pill),
+ *   tránh làm kẹt hàng đợi chính và giúp Backend tự đổi trạng thái TestRun sang FAILED.
+ * - Khai báo sẵn resultQueue để dễ mở rộng nếu sau này tách DB riêng giữa Backend và Worker.
  */
 @Configuration
 public class RabbitMQConfig {
@@ -47,13 +48,19 @@ public class RabbitMQConfig {
     @Value("${app.rabbitmq.routing-key.result:test.result.key}")
     private String resultRoutingKey;
 
-    // --- Core Exchange & Execution Queue ---
+    // --- Exchange chính và hàng đợi nhận công việc kiểm thử ---
 
+    /** Khai báo DirectExchange bền vững (durable = true: không mất khi RabbitMQ khởi động lại; autoDelete = false). */
     @Bean
     public DirectExchange exchange() {
         return new DirectExchange(exchangeName, true, false);
     }
 
+    /**
+     * Hàng đợi chính test.execution.queue:
+     * Gắn sẵn x-dead-letter-exchange và x-dead-letter-routing-key để mọi gói tin bị Worker từ chối (NACK, không requeue)
+     * được RabbitMQ tự động đẩy sang hàng đợi lỗi test.execution.dlq.
+     */
     @Bean
     public Queue executionQueue() {
         return QueueBuilder.durable(executionQueueName)
@@ -62,12 +69,13 @@ public class RabbitMQConfig {
                 .build();
     }
 
+    /** Gắn hàng đợi thực thi vào Exchange chính theo khóa test.execution.key. */
     @Bean
     public Binding executionBinding(Queue executionQueue, DirectExchange exchange) {
         return BindingBuilder.bind(executionQueue).to(exchange).with(executionRoutingKey);
     }
 
-    // --- Result Queue (Platform / Reporting) ---
+    // --- Hàng đợi kết quả (dự phòng mở rộng khi tách luồng trả kết quả qua broker) ---
 
     @Bean
     public Queue resultQueue() {
@@ -79,7 +87,7 @@ public class RabbitMQConfig {
         return BindingBuilder.bind(resultQueue).to(exchange).with(resultRoutingKey);
     }
 
-    // --- Dead Letter Exchange & Queue (Poison Pill Handling) ---
+    // --- Exchange lỗi (DLX) và Hàng đợi lỗi (DLQ) hứng các gói tin hỏng cấu trúc ---
 
     @Bean
     public DirectExchange dlxExchange() {
@@ -96,6 +104,11 @@ public class RabbitMQConfig {
         return BindingBuilder.bind(executionDlq).to(dlxExchange).with(executionDlkKey);
     }
 
+    /**
+     * Bộ chuyển đổi JSON cho RabbitMQ.
+     * Đặt TypePrecedence.INFERRED để Worker tự giải mã JSON dựa vào kiểu tham số (TestExecutionJob) của hàm nhận,
+     * không phụ thuộc tên package Java của bên Backend gửi sang (giúp 2 dịch vụ tách rời hoàn toàn).
+     */
     @Bean
     public MessageConverter jackson2JsonMessageConverter(ObjectMapper objectMapper) {
         var converter = new Jackson2JsonMessageConverter(objectMapper);

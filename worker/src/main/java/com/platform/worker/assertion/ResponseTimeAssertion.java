@@ -6,7 +6,10 @@ import com.platform.worker.model.AssertionResult;
 import com.platform.worker.model.AssertionRule;
 import com.platform.worker.model.HttpResponseData;
 
-/** Strict millisecond limit over the runner's full-exchange measurement; no clock or I/O here. */
+/**
+ * Bộ chấm loại 3 (RESPONSE_TIME): kiểm tra tốc độ phản hồi của API dựa trên thời gian thực thi đo được (ms).
+ * Chỉ sử dụng toán tử LESS_THAN (thời gian thực tế phải nhỏ hơn nghiêm ngặt ngưỡng expected, VD: actual < 2000ms).
+ */
 public final class ResponseTimeAssertion {
     public AssertionResult evaluate(AssertionRule rule, HttpResponseData response) {
         if (rule == null || rule.id() == null || rule.id().isBlank()) {

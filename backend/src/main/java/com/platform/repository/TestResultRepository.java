@@ -29,4 +29,6 @@ public interface TestResultRepository extends JpaRepository<TestResultEntity, UU
     @Modifying
     @Query("UPDATE TestResultEntity r SET r.testCaseId = null WHERE r.testCaseId IN :testCaseIds")
     int clearTestCaseReference(@Param("testCaseIds") Collection<UUID> testCaseIds);
+
+    void deleteByTestRunId(UUID testRunId);
 }

@@ -10,6 +10,9 @@ import {
   Eye,
   EyeOff,
   Lock,
+  Copy,
+  Check,
+  Search,
 } from 'lucide-react';
 import { environmentApi } from '../api/environmentApi';
 import { Environment, EnvironmentVariable } from '../types';
@@ -18,6 +21,7 @@ import { LoadingSpinner } from '../components/common/LoadingSpinner';
 import { EmptyState } from '../components/common/EmptyState';
 import { Modal } from '../components/common/Modal';
 import { Badge } from '../components/common/Badge';
+import { Pagination } from '../components/common/Pagination';
 
 export const EnvironmentsPage: React.FC = () => {
   const { id: projectId } = useParams<{ id: string }>();
@@ -30,6 +34,10 @@ export const EnvironmentsPage: React.FC = () => {
 
   const [loading, setLoading] = useState(true);
   const [varsLoading, setVarsLoading] = useState(false);
+  const [varSearch, setVarSearch] = useState('');
+  const [varPage, setVarPage] = useState(1);
+  const [varPageSize, setVarPageSize] = useState(10);
+  const [copiedVarId, setCopiedVarId] = useState<string | null>(null);
 
   // Env modal
   const [isEnvModalOpen, setIsEnvModalOpen] = useState(false);
@@ -83,6 +91,8 @@ export const EnvironmentsPage: React.FC = () => {
   }, [projectId]);
 
   useEffect(() => {
+    setVarPage(1);
+    setVarSearch('');
     if (selectedEnv) {
       loadVariables(selectedEnv.id, revealSecrets);
     } else {
@@ -90,10 +100,22 @@ export const EnvironmentsPage: React.FC = () => {
     }
   }, [selectedEnv?.id, revealSecrets]);
 
+  const handleCopyPlaceholder = async (v: EnvironmentVariable) => {
+    const token = `{{${v.key}}}`;
+    try {
+      await navigator.clipboard.writeText(token);
+      setCopiedVarId(v.id);
+      showToast(`Đã copy ${token}`, 'success');
+      setTimeout(() => setCopiedVarId(null), 1600);
+    } catch {
+      showToast('Không thể copy tự động', 'error');
+    }
+  };
+
   const openCreateEnv = () => {
     setEditingEnv(null);
     setEnvName('Development');
-    setBaseUrl('http://localhost:8088');
+    setBaseUrl('http://sample-api:8088');
     setIsDefault(environments.length === 0);
     setIsEnvModalOpen(true);
   };
@@ -412,59 +434,117 @@ export const EnvironmentsPage: React.FC = () => {
                   onAction={openCreateVar}
                 />
               </div>
-            ) : (
-              <div className="table-scroll">
-                <table>
-                <thead>
-                  <tr>
-                    <th>Key</th>
-                    <th>Value</th>
-                    <th>Type</th>
-                    <th style={{ textAlign: 'right' }}>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {variables.map((v) => (
-                    <tr key={v.id}>
-                      <td>
-                        <code style={{ color: '#93c5fd', fontWeight: 600 }}>{v.key}</code>
-                      </td>
-                      <td>
-                        <code style={{ color: v.isSecret && !revealSecrets ? 'var(--text-dim)' : 'var(--text-main)' }}>
-                          {v.value}
-                        </code>
-                      </td>
-                      <td>
-                        {v.isSecret ? (
-                          <Badge variant="warning">
-                            <Lock size={11} /> Secret
-                          </Badge>
-                        ) : (
-                          <Badge variant="neutral">Plain</Badge>
-                        )}
-                      </td>
-                      <td style={{ textAlign: 'right' }}>
-                        <div style={{ display: 'inline-flex', gap: '6px' }}>
-                          <button
-                            onClick={() => openEditVar(v)}
-                            style={{ padding: '5px', backgroundColor: 'rgba(255,255,255,0.05)', color: 'var(--text-muted)', borderRadius: '6px' }}
-                          >
-                            <Edit3 size={14} />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteVar(v)}
-                            style={{ padding: '5px', backgroundColor: 'rgba(239,68,68,0.1)', color: '#f87171', borderRadius: '6px' }}
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-                </table>
-              </div>
-            )}
+            ) : (() => {
+              const q = varSearch.trim().toLowerCase();
+              const filteredVars = variables.filter((v) =>
+                !q || v.key.toLowerCase().includes(q) || (!v.isSecret && v.value.toLowerCase().includes(q))
+              );
+              const safePage = Math.min(varPage, Math.max(1, Math.ceil(filteredVars.length / varPageSize)));
+              const pagedVars = filteredVars.slice((safePage - 1) * varPageSize, safePage * varPageSize);
+              return (
+                <>
+                  {variables.length > 5 && (
+                    <div style={{ padding: '10px 20px', borderBottom: '1px solid var(--border-subtle)' }}>
+                      <div style={{ position: 'relative', maxWidth: '300px' }}>
+                        <Search size={14} color="var(--text-dim)" style={{ position: 'absolute', left: '10px', top: '10px' }} />
+                        <input
+                          type="text"
+                          placeholder="Tìm tên biến..."
+                          value={varSearch}
+                          onChange={(e) => {
+                            setVarSearch(e.target.value);
+                            setVarPage(1);
+                          }}
+                          style={{ paddingLeft: '30px', fontSize: '13px', paddingTop: '6px', paddingBottom: '6px' }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                  <div className="table-scroll">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Key</th>
+                          <th>Value</th>
+                          <th>Type</th>
+                          <th style={{ textAlign: 'right' }}>Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {pagedVars.map((v) => (
+                          <tr key={v.id}>
+                            <td>
+                              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                                <code style={{ color: '#93c5fd', fontWeight: 600 }}>{v.key}</code>
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopyPlaceholder(v)}
+                                  title={`Copy {{${v.key}}}`}
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '3px',
+                                    padding: '2px 7px',
+                                    borderRadius: '5px',
+                                    backgroundColor: 'rgba(59,130,246,0.12)',
+                                    color: copiedVarId === v.id ? '#34d399' : '#93c5fd',
+                                    fontSize: '11px',
+                                    fontFamily: 'monospace',
+                                  }}
+                                >
+                                  {copiedVarId === v.id ? <Check size={11} /> : <Copy size={11} />}
+                                  {`{{${v.key}}}`}
+                                </button>
+                              </div>
+                            </td>
+                            <td>
+                              <code style={{ color: v.isSecret && !revealSecrets ? 'var(--text-dim)' : 'var(--text-main)' }}>
+                                {v.value}
+                              </code>
+                            </td>
+                            <td>
+                              {v.isSecret ? (
+                                <Badge variant="warning">
+                                  <Lock size={11} /> Secret
+                                </Badge>
+                              ) : (
+                                <Badge variant="neutral">Plain</Badge>
+                              )}
+                            </td>
+                            <td style={{ textAlign: 'right' }}>
+                              <div style={{ display: 'inline-flex', gap: '6px' }}>
+                                <button
+                                  onClick={() => openEditVar(v)}
+                                  title="Edit"
+                                  style={{ padding: '5px', backgroundColor: 'rgba(255,255,255,0.05)', color: 'var(--text-muted)', borderRadius: '6px' }}
+                                >
+                                  <Edit3 size={14} />
+                                </button>
+                                <button
+                                  onClick={() => handleDeleteVar(v)}
+                                  title="Delete"
+                                  style={{ padding: '5px', backgroundColor: 'rgba(239,68,68,0.1)', color: '#f87171', borderRadius: '6px' }}
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <Pagination
+                    currentPage={safePage}
+                    totalItems={filteredVars.length}
+                    pageSize={varPageSize}
+                    onPageChange={setVarPage}
+                    onPageSizeChange={setVarPageSize}
+                    compact
+                  />
+                </>
+              );
+            })()}
           </div>
         </div>
       )}
@@ -497,9 +577,19 @@ export const EnvironmentsPage: React.FC = () => {
               type="url"
               value={baseUrl}
               onChange={(e) => setBaseUrl(e.target.value)}
-              placeholder="http://localhost:8088"
+              placeholder="http://sample-api:8088"
               required
             />
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '6px', flexWrap: 'wrap', fontSize: '11px', color: 'var(--text-dim)' }}>
+              <span>Gợi ý nhanh (khi chạy bằng Docker):</span>
+              <button
+                type="button"
+                onClick={() => setBaseUrl('http://sample-api:8088')}
+                style={{ padding: '2px 7px', borderRadius: '4px', backgroundColor: 'rgba(59,130,246,0.15)', color: '#93c5fd', fontFamily: 'monospace', fontSize: '11px' }}
+              >
+                http://sample-api:8088
+              </button>
+            </div>
           </div>
 
           <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', color: 'var(--text-muted)', cursor: 'pointer' }}>

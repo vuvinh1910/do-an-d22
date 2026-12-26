@@ -1,14 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { FileCode2, Plus, Trash2, Search, Eye, GitBranch, Edit3 } from 'lucide-react';
+import { FileCode2, Plus, Trash2, Search, Eye, GitBranch, Edit3, FolderPlus, Copy, CheckSquare, Square } from 'lucide-react';
 import { testcaseApi } from '../api/testcaseApi';
 import { explorerApi } from '../api/explorerApi';
-import { ApiOperation, ApiSpec, TestCase } from '../types';
+import { suiteApi } from '../api/suiteApi';
+import { ApiOperation, ApiSpec, TestCase, TestSuite } from '../types';
 import { useToast } from '../context/ToastContext';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
 import { EmptyState } from '../components/common/EmptyState';
 import { Modal } from '../components/common/Modal';
 import { Badge } from '../components/common/Badge';
+import { Pagination } from '../components/common/Pagination';
+import { TestCaseEditorModal, TestCaseFormPayload } from '../components/common/TestCaseEditorModal';
 import { renderTestTypeBadge } from '../utils/formatters';
 
 export const TestCasesPage: React.FC = () => {
@@ -19,46 +22,57 @@ export const TestCasesPage: React.FC = () => {
   const [testCases, setTestCases] = useState<TestCase[]>([]);
   const [specs, setSpecs] = useState<ApiSpec[]>([]);
   const [operations, setOperations] = useState<ApiOperation[]>([]);
+  const [suites, setSuites] = useState<TestSuite[]>([]);
 
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('ALL');
+  const [methodFilter, setMethodFilter] = useState('ALL');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
+
+  // Explorer search & pagination
+  const [opSearch, setOpSearch] = useState('');
+  const [opPage, setOpPage] = useState(1);
+  const [opPageSize, setOpPageSize] = useState(15);
 
   const [selectedCase, setSelectedCase] = useState<TestCase | null>(null);
   const [selectedOp, setSelectedOp] = useState<ApiOperation | null>(null);
 
-  // Create custom test case modal
+  // Visual Create / Edit TestCase modal
   const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [caseName, setCaseName] = useState('');
-  const [testType, setTestType] = useState('VALID');
-  const [method, setMethod] = useState('GET');
-  const [path, setPath] = useState('/api/v1/users');
-  const [bodyJson, setBodyJson] = useState('{}');
-  const [expectedStatus, setExpectedStatus] = useState(200);
-  const [saving, setSaving] = useState(false);
-
-  // Edit test case modal
   const [editingCase, setEditingCase] = useState<TestCase | null>(null);
-  const [editName, setEditName] = useState('');
-  const [editType, setEditType] = useState('VALID');
-  const [editActive, setEditActive] = useState(true);
-  const [editReqJson, setEditReqJson] = useState('{}');
-  const [editAssertJson, setEditAssertJson] = useState('[]');
-  const [editExtractJson, setEditExtractJson] = useState('[]');
-  const [updating, setUpdating] = useState(false);
+
+  // Quick Add-to-Suite modal
+  const [addToSuiteCase, setAddToSuiteCase] = useState<TestCase | null>(null);
+  const [targetSuiteId, setTargetSuiteId] = useState('');
+  const [addingToSuite, setAddingToSuite] = useState(false);
+
+  // Bulk select & actions
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkSuiteId, setBulkSuiteId] = useState('');
+  const [bulkProcessing, setBulkProcessing] = useState(false);
 
   const loadData = async () => {
     if (!projectId) return;
     setLoading(true);
     try {
-      const [cases, specList, opList] = await Promise.all([
+      const [cases, specList, opList, suiteList] = await Promise.all([
         testcaseApi.getTestCases(projectId),
         explorerApi.getSpecsByProject(projectId),
         explorerApi.getOperationsByProject(projectId),
+        suiteApi.getSuites(projectId),
       ]);
       setTestCases(cases);
       setSpecs(specList);
       setOperations(opList);
+      setSuites(suiteList);
+      if (suiteList.length > 0 && !targetSuiteId) {
+        setTargetSuiteId(suiteList[0].id);
+      }
+      if (suiteList.length > 0 && !bulkSuiteId) {
+        setBulkSuiteId(suiteList[0].id);
+      }
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Failed to load test cases & OpenAPI specs', 'error');
     } finally {
@@ -70,50 +84,39 @@ export const TestCasesPage: React.FC = () => {
     loadData();
   }, [projectId]);
 
-  const handleCreateTestCase = async (e: React.FormEvent) => {
-    e.preventDefault();
+  useEffect(() => {
+    setPage(1);
+  }, [search, typeFilter, methodFilter]);
+
+  useEffect(() => {
+    setOpPage(1);
+  }, [opSearch]);
+
+  const handleCreateTestCase = async (payload: TestCaseFormPayload) => {
     if (!projectId) return;
+    await testcaseApi.createTestCase(projectId, {
+      name: payload.name,
+      testType: payload.testType,
+      requestTemplate: payload.requestTemplate,
+      assertionRules: payload.assertionRules,
+      extractionRules: payload.extractionRules,
+    });
+    showToast('Đã tạo Test Case mới!', 'success');
+    await loadData();
+  };
 
-    let parsedBody: any = undefined;
-    if (method !== 'GET' && method !== 'DELETE' && bodyJson.trim()) {
-      try {
-        parsedBody = JSON.parse(bodyJson);
-      } catch {
-        showToast('Request body must be valid JSON', 'error');
-        return;
-      }
-    }
-
-    setSaving(true);
-    try {
-      await testcaseApi.createTestCase(projectId, {
-        name: caseName,
-        testType,
-        requestTemplate: {
-          method,
-          path,
-          headers: { 'Content-Type': 'application/json' },
-          pathParams: {},
-          queryParams: {},
-          ...(parsedBody !== undefined ? { body: parsedBody } : {}),
-        },
-        assertionRules: [
-          {
-            id: 'rule-status',
-            type: 'STATUS_CODE',
-            expected: Number(expectedStatus),
-          },
-        ],
-        extractionRules: [],
-      });
-      showToast('Test case created', 'success');
-      setIsCreateOpen(false);
-      await loadData();
-    } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to create test case', 'error');
-    } finally {
-      setSaving(false);
-    }
+  const handleUpdateTestCase = async (payload: TestCaseFormPayload) => {
+    if (!editingCase) return;
+    await testcaseApi.updateTestCase(editingCase.id, {
+      name: payload.name,
+      testType: payload.testType,
+      isActive: payload.isActive,
+      requestTemplate: payload.requestTemplate,
+      assertionRules: payload.assertionRules,
+      extractionRules: payload.extractionRules,
+    });
+    showToast('Đã cập nhật Test Case!', 'success');
+    await loadData();
   };
 
   const handleDelete = async (id: string) => {
@@ -122,63 +125,124 @@ export const TestCasesPage: React.FC = () => {
       await testcaseApi.deleteTestCase(id);
       showToast('Test case deleted', 'success');
       setTestCases((prev) => prev.filter((tc) => tc.id !== id));
+      setSelectedIds((prev) => prev.filter((sid) => sid !== id));
     } catch (err: any) {
       showToast(err.response?.data?.message || 'Failed to delete test case', 'error');
     }
   };
 
-  const openEditModal = (tc: TestCase) => {
-    setEditingCase(tc);
-    setEditName(tc.name);
-    setEditType(tc.testType);
-    setEditActive(tc.isActive !== false);
-    setEditReqJson(JSON.stringify(tc.requestTemplate || {}, null, 2));
-    setEditAssertJson(JSON.stringify(tc.assertionRules || [], null, 2));
-    setEditExtractJson(JSON.stringify(tc.extractionRules || [], null, 2));
-  };
-
-  const handleUpdateTestCase = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingCase) return;
-    let parsedReq: any;
-    let parsedAssert: any;
-    let parsedExtract: any;
+  const handleDuplicate = async (tc: TestCase) => {
+    if (!projectId) return;
     try {
-      parsedReq = JSON.parse(editReqJson);
-      parsedAssert = JSON.parse(editAssertJson);
-      parsedExtract = JSON.parse(editExtractJson || '[]');
-    } catch {
-      showToast('Request Template, Assertions, and Extractions must all be valid JSON', 'error');
-      return;
-    }
-
-    setUpdating(true);
-    try {
-      await testcaseApi.updateTestCase(editingCase.id, {
-        name: editName,
-        testType: editType,
-        isActive: editActive,
-        requestTemplate: parsedReq,
-        assertionRules: parsedAssert,
-        extractionRules: parsedExtract,
+      await testcaseApi.createTestCase(projectId, {
+        name: `${tc.name} (Copy)`,
+        testType: tc.testType,
+        requestTemplate: tc.requestTemplate,
+        assertionRules: tc.assertionRules || [],
+        extractionRules: tc.extractionRules || [],
       });
-      showToast('Test case updated', 'success');
-      setEditingCase(null);
+      showToast('Đã nhân bản Test Case!', 'success');
       await loadData();
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to update test case', 'error');
-    } finally {
-      setUpdating(false);
+      showToast(err.response?.data?.message || 'Không thể nhân bản Test Case', 'error');
     }
   };
 
-  const filteredCases = testCases.filter((tc) => {
-    const matchesSearch =
-      tc.name.toLowerCase().includes(search.toLowerCase()) ||
-      (tc.requestTemplate?.path || '').toLowerCase().includes(search.toLowerCase());
-    const matchesType = typeFilter === 'ALL' || tc.testType.toUpperCase() === typeFilter;
-    return matchesSearch && matchesType;
-  });
+  const toggleSelectCase = (id: string) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const handleBulkAddToSuite = async () => {
+    if (!bulkSuiteId || selectedIds.length === 0) return;
+    setBulkProcessing(true);
+    let added = 0;
+    try {
+      for (const id of selectedIds) {
+        try {
+          await suiteApi.addTestCaseToSuite(bulkSuiteId, id);
+          added++;
+        } catch {
+          // skip if already in suite
+        }
+      }
+      showToast(`Đã thêm ${added}/${selectedIds.length} Test Case vào Suite!`, 'success');
+      setSelectedIds([]);
+      await loadData();
+    } finally {
+      setBulkProcessing(false);
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.length === 0) return;
+    if (!window.confirm(`Xóa vĩnh viễn ${selectedIds.length} Test Case đã chọn?`)) return;
+    setBulkProcessing(true);
+    try {
+      for (const id of selectedIds) {
+        await testcaseApi.deleteTestCase(id);
+      }
+      showToast(`Đã xóa ${selectedIds.length} Test Case`, 'success');
+      setSelectedIds([]);
+      await loadData();
+    } catch (err: any) {
+      showToast(err.response?.data?.message || 'Xóa hàng loạt thất bại', 'error');
+    } finally {
+      setBulkProcessing(false);
+    }
+  };
+
+  const handleQuickAddToSuite = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!addToSuiteCase || !targetSuiteId) return;
+    setAddingToSuite(true);
+    try {
+      await suiteApi.addTestCaseToSuite(targetSuiteId, addToSuiteCase.id);
+      showToast('Đã gắn Test Case vào Test Suite!', 'success');
+      setAddToSuiteCase(null);
+      await loadData();
+    } catch (err: any) {
+      showToast(err.response?.data?.message || 'Test case đã có trong suite này hoặc không thể thêm', 'error');
+    } finally {
+      setAddingToSuite(false);
+    }
+  };
+
+  const filteredCases = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return testCases.filter((tc) => {
+      const matchesType = typeFilter === 'ALL' || (tc.testType || '').toUpperCase() === typeFilter;
+      const m = (tc.requestTemplate?.method || 'GET').toUpperCase();
+      const matchesMethod = methodFilter === 'ALL' || m === methodFilter;
+      const matchesSearch =
+        !q ||
+        tc.name.toLowerCase().includes(q) ||
+        (tc.requestTemplate?.path || '').toLowerCase().includes(q) ||
+        m.toLowerCase().includes(q);
+      return matchesSearch && matchesType && matchesMethod;
+    });
+  }, [testCases, search, typeFilter, methodFilter]);
+
+  const paginatedCases = useMemo(() => {
+    const start = (page - 1) * pageSize;
+    return filteredCases.slice(start, start + pageSize);
+  }, [filteredCases, page, pageSize]);
+
+  const filteredOperations = useMemo(() => {
+    const q = opSearch.trim().toLowerCase();
+    if (!q) return operations;
+    return operations.filter(
+      (op) =>
+        op.path.toLowerCase().includes(q) ||
+        op.method.toLowerCase().includes(q) ||
+        (op.operationId || '').toLowerCase().includes(q) ||
+        (op.summary || '').toLowerCase().includes(q)
+    );
+  }, [operations, opSearch]);
+
+  const paginatedOperations = useMemo(() => {
+    const start = (opPage - 1) * opPageSize;
+    return filteredOperations.slice(start, start + opPageSize);
+  }, [filteredOperations, opPage, opPageSize]);
 
   if (loading) return <LoadingSpinner message="Loading test cases and OpenAPI explorer..." />;
 
@@ -186,9 +250,9 @@ export const TestCasesPage: React.FC = () => {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
         <div>
-          <h1 style={{ fontSize: '24px', fontWeight: 700 }}>Test Cases & OpenAPI Explorer</h1>
+          <h1 style={{ fontSize: '24px', fontWeight: 700 }}>Test Cases &amp; OpenAPI Explorer</h1>
           <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginTop: '4px' }}>
-            Inspect parsed OpenAPI endpoints and generated / custom test cases.
+            Quản lý toàn bộ Test Case với trình chỉnh sửa trực quan, tìm kiếm, lọc nhanh và phân trang.
           </p>
         </div>
 
@@ -252,22 +316,18 @@ export const TestCasesPage: React.FC = () => {
       {activeTab === 'cases' ? (
         <>
           <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-            <div style={{ position: 'relative', flex: 1, minWidth: '240px', maxWidth: '380px' }}>
+            <div style={{ position: 'relative', flex: '1 1 240px', maxWidth: '380px' }}>
               <Search size={16} color="var(--text-dim)" style={{ position: 'absolute', left: '12px', top: '11px' }} />
               <input
                 type="text"
-                placeholder="Search test cases or path..."
+                placeholder="Tìm theo tên test case hoặc endpoint..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 style={{ paddingLeft: '36px' }}
               />
             </div>
 
-            <select
-              value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value)}
-              style={{ width: '200px' }}
-            >
+            <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} style={{ width: '185px' }}>
               <option value="ALL">All Types</option>
               <option value="VALID">VALID</option>
               <option value="BOUNDARY">BOUNDARY</option>
@@ -276,13 +336,80 @@ export const TestCasesPage: React.FC = () => {
               <option value="TYPE_ERROR">TYPE_ERROR</option>
               <option value="AUTH">AUTH</option>
             </select>
+
+            <select value={methodFilter} onChange={(e) => setMethodFilter(e.target.value)} style={{ width: '140px' }}>
+              <option value="ALL">All Methods</option>
+              <option value="GET">GET</option>
+              <option value="POST">POST</option>
+              <option value="PUT">PUT</option>
+              <option value="DELETE">DELETE</option>
+              <option value="PATCH">PATCH</option>
+            </select>
           </div>
+
+          {selectedIds.length > 0 && (
+            <div
+              style={{
+                padding: '10px 16px',
+                borderRadius: 'var(--radius)',
+                backgroundColor: 'rgba(59, 130, 246, 0.14)',
+                border: '1px solid rgba(59, 130, 246, 0.38)',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '10px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px' }}>
+                <strong>Đã chọn {selectedIds.length} Test Case</strong>
+                <button
+                  type="button"
+                  onClick={() => setSelectedIds([])}
+                  style={{ background: 'transparent', color: 'var(--text-muted)', fontSize: '12px', textDecoration: 'underline' }}
+                >
+                  Bỏ chọn
+                </button>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                {suites.length > 0 && (
+                  <>
+                    <select
+                      value={bulkSuiteId}
+                      onChange={(e) => setBulkSuiteId(e.target.value)}
+                      style={{ width: '210px', fontSize: '12px', padding: '5px 8px' }}
+                    >
+                      {suites.map((s) => (
+                        <option key={s.id} value={s.id}>{s.name}</option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      disabled={bulkProcessing}
+                      onClick={handleBulkAddToSuite}
+                      style={{ padding: '6px 12px', borderRadius: '6px', backgroundColor: 'var(--success)', color: '#fff', fontSize: '12px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                    >
+                      <FolderPlus size={13} /> Add to Suite
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  disabled={bulkProcessing}
+                  onClick={handleBulkDelete}
+                  style={{ padding: '6px 12px', borderRadius: '6px', backgroundColor: 'rgba(239,68,68,0.18)', color: '#fca5a5', fontSize: '12px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                >
+                  <Trash2 size={13} /> Delete Selected
+                </button>
+              </div>
+            </div>
+          )}
 
           {filteredCases.length === 0 ? (
             <EmptyState
               icon={FileCode2}
               title="No test cases found"
-              description="Import an OpenAPI spec via Test Generator or create a custom test case manually."
+              description="Import an OpenAPI spec via OpenAPI Specs or create a custom test case manually."
               actionText="+ New Test Case"
               onAction={() => setIsCreateOpen(true)}
             />
@@ -299,6 +426,28 @@ export const TestCasesPage: React.FC = () => {
                 <table>
                   <thead>
                     <tr>
+                      <th style={{ width: '38px' }}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const pageIds = paginatedCases.map((c) => c.id);
+                            const allChecked = pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id));
+                            if (allChecked) {
+                              setSelectedIds((prev) => prev.filter((id) => !pageIds.includes(id)));
+                            } else {
+                              setSelectedIds((prev) => Array.from(new Set([...prev, ...pageIds])));
+                            }
+                          }}
+                          style={{ background: 'transparent', display: 'flex', alignItems: 'center', color: 'var(--text-muted)' }}
+                          title="Chọn tất cả trang này"
+                        >
+                          {paginatedCases.length > 0 && paginatedCases.every((c) => selectedIds.includes(c.id)) ? (
+                            <CheckSquare size={15} color="var(--primary)" />
+                          ) : (
+                            <Square size={15} />
+                          )}
+                        </button>
+                      </th>
                       <th>Name</th>
                       <th>Type</th>
                       <th>Status</th>
@@ -308,8 +457,19 @@ export const TestCasesPage: React.FC = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredCases.map((tc) => (
-                      <tr key={tc.id} style={{ opacity: tc.isActive === false ? 0.55 : 1 }}>
+                    {paginatedCases.map((tc) => {
+                      const isChecked = selectedIds.includes(tc.id);
+                      return (
+                      <tr key={tc.id} style={{ opacity: tc.isActive === false ? 0.55 : 1, backgroundColor: isChecked ? 'rgba(59,130,246,0.08)' : undefined }}>
+                        <td>
+                          <button
+                            type="button"
+                            onClick={() => toggleSelectCase(tc.id)}
+                            style={{ background: 'transparent', display: 'flex', alignItems: 'center', color: isChecked ? 'var(--primary)' : 'var(--text-dim)' }}
+                          >
+                            {isChecked ? <CheckSquare size={15} /> : <Square size={15} />}
+                          </button>
+                        </td>
                         <td style={{ fontWeight: 500 }}>{tc.name}</td>
                         <td>{renderTestTypeBadge(tc.testType)}</td>
                         <td>
@@ -331,7 +491,23 @@ export const TestCasesPage: React.FC = () => {
                           {Array.isArray(tc.assertionRules) ? tc.assertionRules.length : 0} rules
                         </td>
                         <td style={{ textAlign: 'right' }}>
-                          <div style={{ display: 'inline-flex', gap: '6px' }}>
+                          <div style={{ display: 'inline-flex', gap: '5px' }}>
+                            {suites.length > 0 && (
+                              <button
+                                onClick={() => setAddToSuiteCase(tc)}
+                                title="Thêm nhanh vào Test Suite"
+                                style={{ padding: '5px 8px', backgroundColor: 'rgba(16,185,129,0.14)', color: '#34d399', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px' }}
+                              >
+                                <FolderPlus size={13} /> Suite
+                              </button>
+                            )}
+                            <button
+                              onClick={() => handleDuplicate(tc)}
+                              title="Nhân bản Test Case (Duplicate)"
+                              style={{ padding: '5px 7px', backgroundColor: 'rgba(255,255,255,0.06)', color: 'var(--text-muted)', borderRadius: '6px', display: 'inline-flex', alignItems: 'center' }}
+                            >
+                              <Copy size={13} />
+                            </button>
                             <button
                               onClick={() => setSelectedCase(tc)}
                               title="Inspect Payload"
@@ -340,7 +516,7 @@ export const TestCasesPage: React.FC = () => {
                               <Eye size={14} /> View
                             </button>
                             <button
-                              onClick={() => openEditModal(tc)}
+                              onClick={() => setEditingCase(tc)}
                               title="Edit Test Case"
                               style={{ padding: '5px 8px', backgroundColor: 'rgba(59,130,246,0.14)', color: '#93c5fd', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px' }}
                             >
@@ -356,10 +532,18 @@ export const TestCasesPage: React.FC = () => {
                           </div>
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
+              <Pagination
+                currentPage={page}
+                totalItems={filteredCases.length}
+                pageSize={pageSize}
+                onPageChange={setPage}
+                onPageSizeChange={setPageSize}
+              />
             </div>
           )}
         </>
@@ -370,7 +554,7 @@ export const TestCasesPage: React.FC = () => {
             <EmptyState
               icon={GitBranch}
               title="No OpenAPI Specifications imported yet"
-              description="Once an OpenAPI spec (JSON/YAML) is imported via the OpenAPI module, its parsed endpoints and schemas will appear here."
+              description="Once an OpenAPI spec (JSON/YAML) is imported via the OpenAPI Specs tab, its parsed endpoints and schemas will appear here."
             />
           ) : (
             <div className="split-layout">
@@ -407,37 +591,56 @@ export const TestCasesPage: React.FC = () => {
                   minWidth: 0,
                 }}
               >
-                <div className="table-scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Method</th>
-                      <th>Path</th>
-                      <th>Operation ID</th>
-                      <th>Summary</th>
-                      <th style={{ textAlign: 'right' }}>Schema</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {operations.map((op) => (
-                      <tr key={op.id}>
-                        <td><Badge method={op.method}>{op.method}</Badge></td>
-                        <td><code>{op.path}</code></td>
-                        <td style={{ color: 'var(--text-muted)', fontSize: '13px' }}>{op.operationId || '—'}</td>
-                        <td style={{ color: 'var(--text-muted)', fontSize: '13px' }}>{op.summary || '—'}</td>
-                        <td style={{ textAlign: 'right' }}>
-                          <button
-                            onClick={() => setSelectedOp(op)}
-                            style={{ padding: '4px 10px', backgroundColor: 'rgba(255,255,255,0.06)', color: 'var(--text-muted)', borderRadius: '6px', fontSize: '12px' }}
-                          >
-                            Inspect
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border-subtle)' }}>
+                  <div style={{ position: 'relative', maxWidth: '340px' }}>
+                    <Search size={14} color="var(--text-dim)" style={{ position: 'absolute', left: '10px', top: '10px' }} />
+                    <input
+                      type="text"
+                      placeholder="Tìm endpoint, method hoặc summary..."
+                      value={opSearch}
+                      onChange={(e) => setOpSearch(e.target.value)}
+                      style={{ paddingLeft: '32px', fontSize: '13px', paddingTop: '6px', paddingBottom: '6px' }}
+                    />
+                  </div>
                 </div>
+                <div className="table-scroll">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Method</th>
+                        <th>Path</th>
+                        <th>Operation ID</th>
+                        <th>Summary</th>
+                        <th style={{ textAlign: 'right' }}>Schema</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {paginatedOperations.map((op) => (
+                        <tr key={op.id}>
+                          <td><Badge method={op.method}>{op.method}</Badge></td>
+                          <td><code>{op.path}</code></td>
+                          <td style={{ color: 'var(--text-muted)', fontSize: '13px' }}>{op.operationId || '—'}</td>
+                          <td style={{ color: 'var(--text-muted)', fontSize: '13px' }}>{op.summary || '—'}</td>
+                          <td style={{ textAlign: 'right' }}>
+                            <button
+                              onClick={() => setSelectedOp(op)}
+                              style={{ padding: '4px 10px', backgroundColor: 'rgba(255,255,255,0.06)', color: 'var(--text-muted)', borderRadius: '6px', fontSize: '12px' }}
+                            >
+                              Inspect
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <Pagination
+                  currentPage={opPage}
+                  totalItems={filteredOperations.length}
+                  pageSize={opPageSize}
+                  onPageChange={setOpPage}
+                  onPageSizeChange={setOpPageSize}
+                />
               </div>
             </div>
           )}
@@ -448,12 +651,24 @@ export const TestCasesPage: React.FC = () => {
       <Modal isOpen={!!selectedCase} onClose={() => setSelectedCase(null)} title={selectedCase?.name || 'Test Case'} maxWidth="720px">
         {selectedCase && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-              {renderTestTypeBadge(selectedCase.testType)}
-              <Badge method={selectedCase.requestTemplate?.method || 'GET'}>
-                {selectedCase.requestTemplate?.method}
-              </Badge>
-              <code>{selectedCase.requestTemplate?.path}</code>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+              <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+                {renderTestTypeBadge(selectedCase.testType)}
+                <Badge method={selectedCase.requestTemplate?.method || 'GET'}>
+                  {selectedCase.requestTemplate?.method}
+                </Badge>
+                <code>{selectedCase.requestTemplate?.path}</code>
+              </div>
+              <button
+                onClick={() => {
+                  const target = selectedCase;
+                  setSelectedCase(null);
+                  setEditingCase(target);
+                }}
+                style={{ padding: '6px 12px', backgroundColor: 'var(--primary)', color: '#fff', borderRadius: '6px', fontSize: '12px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+              >
+                <Edit3 size={13} /> Edit
+              </button>
             </div>
 
             <div>
@@ -476,6 +691,48 @@ export const TestCasesPage: React.FC = () => {
         )}
       </Modal>
 
+      {/* Quick Add-to-Suite Modal */}
+      <Modal
+        isOpen={!!addToSuiteCase}
+        onClose={() => setAddToSuiteCase(null)}
+        title="Add Test Case to Test Suite"
+        maxWidth="480px"
+      >
+        <form onSubmit={handleQuickAddToSuite} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
+            Test Case: <strong style={{ color: 'var(--text-main)' }}>{addToSuiteCase?.name}</strong>
+          </div>
+          <div>
+            <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', marginBottom: '6px' }}>
+              Chọn Test Suite đích
+            </label>
+            <select value={targetSuiteId} onChange={(e) => setTargetSuiteId(e.target.value)} required>
+              {suites.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name} ({s.testCaseCount} cases)
+                </option>
+              ))}
+            </select>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+            <button
+              type="button"
+              onClick={() => setAddToSuiteCase(null)}
+              style={{ padding: '8px 14px', backgroundColor: 'transparent', color: 'var(--text-muted)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius)' }}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={addingToSuite}
+              style={{ padding: '8px 16px', backgroundColor: 'var(--primary)', color: '#fff', borderRadius: 'var(--radius)', fontWeight: 600 }}
+            >
+              {addingToSuite ? 'Adding...' : 'Add to Suite'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
       {/* Operation Schema Modal */}
       <Modal isOpen={!!selectedOp} onClose={() => setSelectedOp(null)} title={`${selectedOp?.method} ${selectedOp?.path}`} maxWidth="720px">
         {selectedOp && (
@@ -496,181 +753,19 @@ export const TestCasesPage: React.FC = () => {
         )}
       </Modal>
 
-      {/* Edit Test Case Modal */}
-      <Modal
+      {/* Dual-mode Visual/JSON Create & Edit Modals */}
+      <TestCaseEditorModal
+        isOpen={isCreateOpen}
+        onClose={() => setIsCreateOpen(false)}
+        onSubmit={handleCreateTestCase}
+      />
+
+      <TestCaseEditorModal
         isOpen={!!editingCase}
         onClose={() => setEditingCase(null)}
-        title="Edit Test Case"
-        maxWidth="760px"
-      >
-        <form onSubmit={handleUpdateTestCase} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 180px', gap: '12px' }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', marginBottom: '4px' }}>
-                Name *
-              </label>
-              <input type="text" value={editName} onChange={(e) => setEditName(e.target.value)} required />
-            </div>
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', marginBottom: '4px' }}>
-                Test Type
-              </label>
-              <select value={editType} onChange={(e) => setEditType(e.target.value)}>
-                <option value="VALID">VALID</option>
-                <option value="BOUNDARY">BOUNDARY</option>
-                <option value="NEGATIVE">NEGATIVE</option>
-                <option value="MISSING_REQUIRED">MISSING_REQUIRED</option>
-                <option value="TYPE_ERROR">TYPE_ERROR</option>
-                <option value="AUTH">AUTH</option>
-              </select>
-            </div>
-          </div>
-
-          <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', cursor: 'pointer' }}>
-            <input
-              type="checkbox"
-              checked={editActive}
-              onChange={(e) => setEditActive(e.target.checked)}
-              style={{ width: 'auto' }}
-            />
-            <span>Active (include when executing Test Suites)</span>
-          </label>
-
-          <div>
-            <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', marginBottom: '4px' }}>
-              Request Template (JSON)
-            </label>
-            <textarea
-              rows={7}
-              value={editReqJson}
-              onChange={(e) => setEditReqJson(e.target.value)}
-              style={{ fontFamily: 'monospace', fontSize: '12px' }}
-              required
-            />
-          </div>
-
-          <div>
-            <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', marginBottom: '4px' }}>
-              Assertion Rules (JSON Array)
-            </label>
-            <textarea
-              rows={6}
-              value={editAssertJson}
-              onChange={(e) => setEditAssertJson(e.target.value)}
-              style={{ fontFamily: 'monospace', fontSize: '12px' }}
-              required
-            />
-          </div>
-
-          <div>
-            <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', marginBottom: '4px' }}>
-              Extraction Rules (JSON Array)
-            </label>
-            <textarea
-              rows={3}
-              value={editExtractJson}
-              onChange={(e) => setEditExtractJson(e.target.value)}
-              style={{ fontFamily: 'monospace', fontSize: '12px' }}
-            />
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '6px' }}>
-            <button
-              type="button"
-              onClick={() => setEditingCase(null)}
-              style={{ padding: '8px 16px', backgroundColor: 'transparent', color: 'var(--text-muted)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius)' }}
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={updating}
-              style={{ padding: '8px 18px', backgroundColor: 'var(--primary)', color: '#fff', borderRadius: 'var(--radius)', fontWeight: 600 }}
-            >
-              {updating ? 'Saving...' : 'Save Changes'}
-            </button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Create Custom Test Case Modal */}
-      <Modal isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} title="Create Test Case" maxWidth="600px">
-        <form onSubmit={handleCreateTestCase} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <div>
-            <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>
-              Test Case Name *
-            </label>
-            <input
-              type="text"
-              value={caseName}
-              onChange={(e) => setCaseName(e.target.value)}
-              placeholder="e.g., Create product with negative price returns 400"
-              required
-            />
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px' }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', marginBottom: '4px' }}>Test Type</label>
-              <select value={testType} onChange={(e) => setTestType(e.target.value)}>
-                <option value="VALID">VALID</option>
-                <option value="BOUNDARY">BOUNDARY</option>
-                <option value="NEGATIVE">NEGATIVE</option>
-                <option value="MISSING_REQUIRED">MISSING_REQUIRED</option>
-                <option value="TYPE_ERROR">TYPE_ERROR</option>
-                <option value="AUTH">AUTH</option>
-              </select>
-            </div>
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', marginBottom: '4px' }}>Method</label>
-              <select value={method} onChange={(e) => setMethod(e.target.value)}>
-                <option value="GET">GET</option>
-                <option value="POST">POST</option>
-                <option value="PUT">PUT</option>
-                <option value="DELETE">DELETE</option>
-                <option value="PATCH">PATCH</option>
-              </select>
-            </div>
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', marginBottom: '4px' }}>Expected Status</label>
-              <input type="number" value={expectedStatus} onChange={(e) => setExpectedStatus(Number(e.target.value))} required />
-            </div>
-          </div>
-
-          <div>
-            <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>
-              Endpoint Path *
-            </label>
-            <input type="text" value={path} onChange={(e) => setPath(e.target.value)} placeholder="/api/v1/users" required />
-          </div>
-
-          {method !== 'GET' && method !== 'DELETE' && (
-            <div>
-              <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>
-                JSON Request Body
-              </label>
-              <textarea rows={4} value={bodyJson} onChange={(e) => setBodyJson(e.target.value)} style={{ fontFamily: 'monospace' }} />
-            </div>
-          )}
-
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '8px' }}>
-            <button
-              type="button"
-              onClick={() => setIsCreateOpen(false)}
-              style={{ padding: '8px 16px', backgroundColor: 'transparent', color: 'var(--text-muted)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius)' }}
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              style={{ padding: '8px 18px', backgroundColor: 'var(--primary)', color: '#fff', borderRadius: 'var(--radius)', fontWeight: 600 }}
-            >
-              {saving ? 'Creating...' : 'Create Test Case'}
-            </button>
-          </div>
-        </form>
-      </Modal>
+        initialCase={editingCase}
+        onSubmit={handleUpdateTestCase}
+      />
     </div>
   );
 };

@@ -14,8 +14,12 @@ import com.platform.worker.model.AssertionResult;
 import com.platform.worker.model.AssertionRule;
 import com.platform.worker.model.HttpResponseData;
 
-/** Single-value JSONPath assertions. No global Jayway defaults or exception suppression. */
+/**
+ * Bộ chấm loại 4 (JSON_PATH): trích xuất giá trị của một trường cụ thể trong thân phản hồi JSON bằng Jayway JsonPath
+ * và đối chiếu theo 4 toán tử: EQUALS, NOT_NULL, CONTAINS (chuỗi hoặc phần tử mảng) và GREATER_THAN (so sánh số).
+ */
 public final class JsonPathAssertion {
+    // Dùng BigDecimal/BigInteger để so sánh số chính xác và STRICT_DUPLICATE_DETECTION để chặn JSON trùng key
     private final ObjectMapper mapper = new ObjectMapper()
             .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
             .enable(DeserializationFeature.USE_BIG_INTEGER_FOR_INTS)
@@ -25,7 +29,7 @@ public final class JsonPathAssertion {
             .jsonProvider(new JacksonJsonNodeJsonProvider(mapper) {
                 @Override
                 public Object getArrayIndex(Object array, int index) {
-                    // Prevent Jayway from converting an absent array element to NullNode later.
+                    // Chặn truy cập chỉ số mảng ngoài phạm vi để Jayway không tự biến thành NullNode gây hiểu nhầm
                     if (index < 0 || index >= length(array)) {
                         throw new PathNotFoundException("Array index did not resolve to a value");
                     }
@@ -137,7 +141,7 @@ public final class JsonPathAssertion {
         }
         try {
             JsonPath path = JsonPath.compile(expression);
-            // Functions have different provider-dependent output types; outside the selector scope of C3.
+            // Chỉ chấp nhận đường dẫn JSONPath xác định rõ 1 phần tử (isDefinite) và không chứa hàm
             if (!path.isDefinite() || hasFunction(expression)) {
                 throw new IllegalArgumentException("Only definite JSONPath selectors are supported");
             }

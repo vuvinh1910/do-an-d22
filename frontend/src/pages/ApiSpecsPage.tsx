@@ -10,6 +10,8 @@ import {
   Layers,
   Globe,
   Trash2,
+  Search,
+  Bot,
 } from 'lucide-react';
 import { explorerApi } from '../api/explorerApi';
 import { suiteApi } from '../api/suiteApi';
@@ -19,6 +21,7 @@ import { LoadingSpinner } from '../components/common/LoadingSpinner';
 import { EmptyState } from '../components/common/EmptyState';
 import { Modal } from '../components/common/Modal';
 import { Badge } from '../components/common/Badge';
+import { Pagination } from '../components/common/Pagination';
 import { formatDateTime } from '../utils/formatters';
 
 const SAMPLE_API_OPENAPI_YAML = `openapi: 3.0.3
@@ -243,6 +246,12 @@ export const ApiSpecsPage: React.FC = () => {
   const [specToDelete, setSpecToDelete] = useState<ApiSpec | null>(null);
   const [deletingSpec, setDeletingSpec] = useState(false);
 
+  // Endpoint filter & pagination
+  const [opSearch, setOpSearch] = useState('');
+  const [opMethodFilter, setOpMethodFilter] = useState('ALL');
+  const [opPage, setOpPage] = useState(1);
+  const [opPageSize, setOpPageSize] = useState(12);
+
   const loadSpecsAndSuites = async (selectId?: string) => {
     if (!projectId) return;
     setLoading(true);
@@ -283,6 +292,9 @@ export const ApiSpecsPage: React.FC = () => {
 
   const handleSelectSpec = async (specId: string) => {
     setSelectedSpecId(specId);
+    setOpPage(1);
+    setOpSearch('');
+    setOpMethodFilter('ALL');
     try {
       const ops = await explorerApi.getOperationsBySpec(specId);
       setOperations(ops);
@@ -554,66 +566,146 @@ export const ApiSpecsPage: React.FC = () => {
 
             {operations.length === 0 ? (
               <p style={{ color: 'var(--text-muted)', fontSize: '14px' }}>No operations found in this spec.</p>
-            ) : (
-              <div className="table-scroll">
-                <table>
-                <thead>
-                  <tr>
-                    <th>Method</th>
-                    <th>Path</th>
-                    <th>Summary</th>
-                    <th style={{ textAlign: 'right' }}>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {operations.map((op) => (
-                    <tr key={op.id}>
-                      <td>
-                        <Badge variant={methodColor(op.method)}>{op.method}</Badge>
-                      </td>
-                      <td style={{ fontFamily: 'monospace', fontSize: '13px' }}>{op.path}</td>
-                      <td style={{ color: 'var(--text-muted)', fontSize: '13px' }}>{op.summary || op.operationId || '—'}</td>
-                      <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                        <div style={{ display: 'inline-flex', gap: '8px' }}>
-                          <button
-                            onClick={() => setInspectOp(op)}
-                            style={{
-                              padding: '5px 10px',
-                              backgroundColor: 'rgba(255,255,255,0.06)',
-                              color: 'var(--text-main)',
-                              borderRadius: '6px',
-                              fontSize: '12px',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '4px',
-                            }}
-                          >
-                            <Eye size={13} /> Schema
-                          </button>
-                          <button
-                            onClick={() => openGenerateModal('operation', op.id, `${op.method} ${op.path}`)}
-                            style={{
-                              padding: '5px 10px',
-                              backgroundColor: 'rgba(99, 102, 241, 0.2)',
-                              color: '#a5b4fc',
-                              borderRadius: '6px',
-                              fontSize: '12px',
-                              fontWeight: 600,
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '4px',
-                            }}
-                          >
-                            <Sparkles size={13} /> Generate
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-                </table>
-              </div>
-            )}
+            ) : (() => {
+              const q = opSearch.trim().toLowerCase();
+              const filteredOps = operations.filter((op) => {
+                if (opMethodFilter !== 'ALL' && op.method.toUpperCase() !== opMethodFilter) return false;
+                if (!q) return true;
+                return (
+                  op.path.toLowerCase().includes(q) ||
+                  op.method.toLowerCase().includes(q) ||
+                  (op.summary || '').toLowerCase().includes(q) ||
+                  (op.operationId || '').toLowerCase().includes(q)
+                );
+              });
+              const safePage = Math.min(opPage, Math.max(1, Math.ceil(filteredOps.length / opPageSize)));
+              const paginatedOps = filteredOps.slice((safePage - 1) * opPageSize, safePage * opPageSize);
+              return (
+                <>
+                  <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '12px' }}>
+                    <div style={{ position: 'relative', flex: '1 1 220px', maxWidth: '340px' }}>
+                      <Search size={14} color="var(--text-dim)" style={{ position: 'absolute', left: '11px', top: '10px' }} />
+                      <input
+                        type="text"
+                        placeholder="Tìm endpoint, operationId hoặc summary..."
+                        value={opSearch}
+                        onChange={(e) => {
+                          setOpSearch(e.target.value);
+                          setOpPage(1);
+                        }}
+                        style={{ paddingLeft: '32px', fontSize: '13px', paddingTop: '6px', paddingBottom: '6px' }}
+                      />
+                    </div>
+                    <select
+                      value={opMethodFilter}
+                      onChange={(e) => {
+                        setOpMethodFilter(e.target.value);
+                        setOpPage(1);
+                      }}
+                      style={{ width: '135px', fontSize: '13px', paddingTop: '6px', paddingBottom: '6px' }}
+                    >
+                      <option value="ALL">All Methods</option>
+                      <option value="GET">GET</option>
+                      <option value="POST">POST</option>
+                      <option value="PUT">PUT</option>
+                      <option value="DELETE">DELETE</option>
+                      <option value="PATCH">PATCH</option>
+                    </select>
+                  </div>
+
+                  {filteredOps.length === 0 ? (
+                    <p style={{ color: 'var(--text-muted)', fontSize: '14px', padding: '16px 0' }}>
+                      Không có endpoint nào khớp bộ lọc.
+                    </p>
+                  ) : (
+                    <>
+                      <div className="table-scroll">
+                        <table>
+                          <thead>
+                            <tr>
+                              <th>Method</th>
+                              <th>Path</th>
+                              <th>Summary</th>
+                              <th style={{ textAlign: 'right' }}>Actions</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {paginatedOps.map((op) => (
+                              <tr key={op.id}>
+                                <td>
+                                  <Badge variant={methodColor(op.method)}>{op.method}</Badge>
+                                </td>
+                                <td style={{ fontFamily: 'monospace', fontSize: '13px' }}>{op.path}</td>
+                                <td style={{ color: 'var(--text-muted)', fontSize: '13px' }}>{op.summary || op.operationId || '—'}</td>
+                                <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                                  <div style={{ display: 'inline-flex', gap: '6px' }}>
+                                    <button
+                                      onClick={() => setInspectOp(op)}
+                                      style={{
+                                        padding: '5px 10px',
+                                        backgroundColor: 'rgba(255,255,255,0.06)',
+                                        color: 'var(--text-main)',
+                                        borderRadius: '6px',
+                                        fontSize: '12px',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '4px',
+                                      }}
+                                    >
+                                      <Eye size={13} /> Schema
+                                    </button>
+                                    <button
+                                      onClick={() => navigate(`/projects/${projectId}/ai-suggestions?opId=${op.id}`)}
+                                      title="Nhờ AI gợi ý thêm test edge-case / bảo mật cho endpoint này"
+                                      style={{
+                                        padding: '5px 10px',
+                                        backgroundColor: 'rgba(6, 182, 212, 0.16)',
+                                        color: '#22d3ee',
+                                        borderRadius: '6px',
+                                        fontSize: '12px',
+                                        fontWeight: 600,
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '4px',
+                                      }}
+                                    >
+                                      <Bot size={13} /> AI Suggest
+                                    </button>
+                                    <button
+                                      onClick={() => openGenerateModal('operation', op.id, `${op.method} ${op.path}`)}
+                                      style={{
+                                        padding: '5px 10px',
+                                        backgroundColor: 'rgba(99, 102, 241, 0.2)',
+                                        color: '#a5b4fc',
+                                        borderRadius: '6px',
+                                        fontSize: '12px',
+                                        fontWeight: 600,
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '4px',
+                                      }}
+                                    >
+                                      <Sparkles size={13} /> Generate
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <Pagination
+                        currentPage={safePage}
+                        totalItems={filteredOps.length}
+                        pageSize={opPageSize}
+                        onPageChange={setOpPage}
+                        onPageSizeChange={setOpPageSize}
+                      />
+                    </>
+                  )}
+                </>
+              );
+            })()}
           </div>
         </div>
       )}

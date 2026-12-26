@@ -103,9 +103,7 @@ public class EnvironmentService {
     public void deleteEnvironment(UUID envId, UUID userId) {
         EnvironmentEntity env = getAccessibleEnvironment(envId, userId);
         projectService.requireWriteAccess(env.getProjectId(), userId);
-        if (testRunRepository.existsByEnvironmentId(envId)) {
-            throw new ConflictException("Cannot delete environment because it is referenced by existing test runs");
-        }
+        testRunRepository.clearEnvironmentReference(envId);
         variableRepository.deleteByEnvironmentId(envId);
         environmentRepository.delete(env);
     }

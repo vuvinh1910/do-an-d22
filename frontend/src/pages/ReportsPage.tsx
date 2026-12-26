@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   FileBarChart2,
   Gauge,
@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Sparkles,
   Download,
+  ExternalLink,
 } from 'lucide-react';
 import { reportApi } from '../api/reportApi';
 import { aiApi } from '../api/aiApi';
@@ -18,6 +19,7 @@ import { LoadingSpinner } from '../components/common/LoadingSpinner';
 import { MetricCard } from '../components/common/MetricCard';
 import { Badge } from '../components/common/Badge';
 import { EmptyState } from '../components/common/EmptyState';
+import { Pagination } from '../components/common/Pagination';
 import { formatDuration, renderStatusBadge, renderTestTypeBadge } from '../utils/formatters';
 
 export const ReportsPage: React.FC = () => {
@@ -31,6 +33,10 @@ export const ReportsPage: React.FC = () => {
   const [aiAnalysis, setAiAnalysis] = useState<AiRunAnalysis | null>(null);
   const [analyzingAi, setAnalyzingAi] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [failedPage, setFailedPage] = useState(1);
+  const [failedPageSize, setFailedPageSize] = useState(10);
+  const [epPage, setEpPage] = useState(1);
+  const epPageSize = 8;
 
   useEffect(() => {
     if (!projectId) return;
@@ -49,6 +55,8 @@ export const ReportsPage: React.FC = () => {
 
   useEffect(() => {
     setAiAnalysis(null);
+    setFailedPage(1);
+    setEpPage(1);
     if (!selectedRunId) {
       setRunReport(null);
       return;
@@ -149,6 +157,9 @@ ${aiSection}
     runReport?.errorCategoryDistribution || projectReport.errorCategoryDistribution || {}
   );
   const activeEndpoints = runReport?.endpointFailureStats || projectReport.endpointFailureStats || [];
+  const paginatedEndpoints = activeEndpoints.slice((epPage - 1) * epPageSize, epPage * epPageSize);
+  const failedList = runReport?.failedTestCases || [];
+  const paginatedFailed = failedList.slice((failedPage - 1) * failedPageSize, failedPage * failedPageSize);
   const p95 = runReport ? runReport.p95ResponseTimeMs : projectReport.p95ResponseTimeMs;
   const p99 = runReport ? runReport.p99ResponseTimeMs : projectReport.p99ResponseTimeMs;
 
@@ -368,40 +379,49 @@ ${aiSection}
               {activeEndpoints.length === 0 ? (
                 <div style={{ padding: '20px', color: 'var(--text-dim)', fontSize: '13px' }}>No endpoint execution metrics yet.</div>
               ) : (
-                <div className="table-scroll">
-                  <table>
-                  <thead>
-                    <tr>
-                      <th>Endpoint</th>
-                      <th>Failed / Total</th>
-                      <th>Failure Rate</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {activeEndpoints.map((ep) => (
-                      <tr key={ep.endpoint}>
-                        <td>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <Badge method={ep.method}>{ep.method}</Badge>
-                            <code style={{ fontSize: '12px' }}>{ep.path}</code>
-                          </div>
-                        </td>
-                        <td>
-                          <span style={{ color: ep.failedCount > 0 ? '#f87171' : '#34d399', fontWeight: 600 }}>
-                            {ep.failedCount}
-                          </span>{' '}
-                          / {ep.totalExecutions}
-                        </td>
-                        <td>
-                          <Badge variant={ep.failureRate > 0 ? 'danger' : 'success'}>
-                            {ep.failureRate.toFixed(1)}%
-                          </Badge>
-                        </td>
+                <>
+                  <div className="table-scroll">
+                    <table>
+                    <thead>
+                      <tr>
+                        <th>Endpoint</th>
+                        <th>Failed / Total</th>
+                        <th>Failure Rate</th>
                       </tr>
-                    ))}
-                  </tbody>
-                  </table>
-                </div>
+                    </thead>
+                    <tbody>
+                      {paginatedEndpoints.map((ep) => (
+                        <tr key={ep.endpoint}>
+                          <td>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                              <Badge method={ep.method}>{ep.method}</Badge>
+                              <code style={{ fontSize: '12px' }}>{ep.path}</code>
+                            </div>
+                          </td>
+                          <td>
+                            <span style={{ color: ep.failedCount > 0 ? '#f87171' : '#34d399', fontWeight: 600 }}>
+                              {ep.failedCount}
+                            </span>{' '}
+                            / {ep.totalExecutions}
+                          </td>
+                          <td>
+                            <Badge variant={ep.failureRate > 0 ? 'danger' : 'success'}>
+                              {ep.failureRate.toFixed(1)}%
+                            </Badge>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    </table>
+                  </div>
+                  <Pagination
+                    currentPage={epPage}
+                    totalItems={activeEndpoints.length}
+                    pageSize={epPageSize}
+                    onPageChange={setEpPage}
+                    compact
+                  />
+                </>
               )}
             </div>
 
@@ -459,11 +479,19 @@ ${aiSection}
                 overflow: 'hidden',
               }}
             >
-              <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
                 <h3 style={{ fontSize: '16px', fontWeight: 600 }}>
                   Failed Test Cases ({runReport.failedTestCases.length})
                 </h3>
-                {renderStatusBadge(runReport.status)}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <Link
+                    to={`/projects/${projectId}/runs/${runReport.runId}`}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '12px', fontWeight: 600 }}
+                  >
+                    Mở Run Detail &amp; AI Giải thích từng ca <ExternalLink size={13} />
+                  </Link>
+                  {renderStatusBadge(runReport.status)}
+                </div>
               </div>
 
               {runReport.failedTestCases.length === 0 ? (
@@ -471,36 +499,45 @@ ${aiSection}
                   All test cases in this run passed!
                 </div>
               ) : (
-                <div className="table-scroll">
-                  <table>
-                  <thead>
-                    <tr>
-                      <th>Test Case</th>
-                      <th>Type</th>
-                      <th>Expected / Actual HTTP</th>
-                      <th>Latency</th>
-                      <th>Failure Reason</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {runReport.failedTestCases.map((fc, idx) => (
-                      <tr key={idx}>
-                        <td style={{ fontWeight: 500 }}>{fc.name}</td>
-                        <td>{renderTestTypeBadge(fc.testType)}</td>
-                        <td>
-                          <span style={{ color: 'var(--text-muted)' }}>Exp: {fc.expectedStatus ?? '—'}</span>
-                          {' / '}
-                          <span style={{ color: '#f87171', fontWeight: 600 }}>Act: {fc.httpStatus ?? 'ERR'}</span>
-                        </td>
-                        <td>{fc.responseTimeMs ?? 0} ms</td>
-                        <td style={{ color: '#fca5a5', fontSize: '13px' }}>
-                          {fc.assertionFailure || fc.errorMessage || 'Assertion mismatch'}
-                        </td>
+                <>
+                  <div className="table-scroll">
+                    <table>
+                    <thead>
+                      <tr>
+                        <th>Test Case</th>
+                        <th>Type</th>
+                        <th>Expected / Actual HTTP</th>
+                        <th>Latency</th>
+                        <th>Failure Reason</th>
                       </tr>
-                    ))}
-                  </tbody>
-                  </table>
-                </div>
+                    </thead>
+                    <tbody>
+                      {paginatedFailed.map((fc, idx) => (
+                        <tr key={idx}>
+                          <td style={{ fontWeight: 500 }}>{fc.name}</td>
+                          <td>{renderTestTypeBadge(fc.testType)}</td>
+                          <td>
+                            <span style={{ color: 'var(--text-muted)' }}>Exp: {fc.expectedStatus ?? '—'}</span>
+                            {' / '}
+                            <span style={{ color: '#f87171', fontWeight: 600 }}>Act: {fc.httpStatus ?? 'ERR'}</span>
+                          </td>
+                          <td>{fc.responseTimeMs ?? 0} ms</td>
+                          <td style={{ color: '#fca5a5', fontSize: '13px' }}>
+                            {fc.assertionFailure || fc.errorMessage || 'Assertion mismatch'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    </table>
+                  </div>
+                  <Pagination
+                    currentPage={failedPage}
+                    totalItems={failedList.length}
+                    pageSize={failedPageSize}
+                    onPageChange={setFailedPage}
+                    onPageSizeChange={setFailedPageSize}
+                  />
+                </>
               )}
             </div>
           )}

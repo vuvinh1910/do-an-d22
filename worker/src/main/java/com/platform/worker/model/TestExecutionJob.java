@@ -14,7 +14,10 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Inbound job payload adhering 100% to docs/api-contract/execution-contract.md.
+ * DTO gói công việc kiểm thử do Backend đóng gói gửi qua hàng đợi RabbitMQ (test.execution.queue),
+ * tuân thủ 100% hợp đồng dữ liệu tại docs/api-contract/execution-contract.md.
+ * Chứa thông tin lần chạy (testRunId), môi trường (baseUrl + biến), cấu hình chạy (timeout, retry, stopOnFirstFailure)
+ * và danh sách các Test Case cần thực thi tuần tự.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record TestExecutionJob(
@@ -49,6 +52,7 @@ public record TestExecutionJob(
                 .toList();
     }
 
+    /** Thông tin môi trường kiểm thử đích (baseUrl và tập biến môi trường dùng chung của dự án). */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Environment(
             UUID id,
@@ -85,6 +89,7 @@ public record TestExecutionJob(
         }
     }
 
+    /** Tham số điều khiển phiên chạy: timeout mỗi bước (mặc định 10s), số lần retry tối đa, cờ dừng sớm khi lỗi. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Settings(
             long timeoutMs,
@@ -124,6 +129,7 @@ public record TestExecutionJob(
         }
     }
 
+    /** Thông tin chi tiết một bước Test Case trong Job (mẫu request, danh sách Assertion và quy tắc trích xuất nối chuỗi). */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record JobTestCase(
             UUID id,

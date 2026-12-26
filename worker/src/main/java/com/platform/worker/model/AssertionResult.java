@@ -2,7 +2,10 @@ package com.platform.worker.model;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
-/** Per-rule output from the TestResult contract, not the overall execution status. */
+/**
+ * DTO lưu kết quả chấm điểm của từng quy tắc Assertion riêng lẻ (đạt/lỗi, giá trị kỳ vọng, giá trị thực tế, thông báo),
+ * khớp với hợp đồng kết quả trong docs/api-contract/result-contract.md.
+ */
 public record AssertionResult(String ruleId, String type, boolean passed, JsonNode expected,
                               JsonNode actual, String message) {
     public AssertionResult {

@@ -6,7 +6,10 @@ import com.platform.worker.model.AssertionResult;
 import com.platform.worker.model.AssertionRule;
 import com.platform.worker.model.HttpResponseData;
 
-/** Pure equality check; execution errors must be handled by orchestration, not marked as assertion failures. */
+/**
+ * Bộ chấm loại 1 (STATUS_CODE): so sánh bằng mã trạng thái HTTP thực tế với mã số nguyên kỳ vọng (100–999).
+ * Ví dụ: tạo mới thành công phải trả 201; gửi sai dữ liệu phải bị chặn 400; thiếu token phải trả 401.
+ */
 public final class StatusCodeAssertion {
     public AssertionResult evaluate(AssertionRule rule, HttpResponseData response) {
         if (rule == null || rule.id() == null || rule.id().isBlank()) {
