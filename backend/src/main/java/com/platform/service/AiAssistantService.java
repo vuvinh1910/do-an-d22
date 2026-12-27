@@ -334,7 +334,7 @@ public class AiAssistantService {
                     .testRunId(runId)
                     .modelUsed(isExternalLlmConfigured() ? aiModel : HEURISTIC_MODEL)
                     .overallSeverity("HEALTHY")
-                    .summary("All " + passed + " executed test cases passed with zero assertion or contract violations.")
+                    .summary("Toàn bộ " + passed + " ca kiểm thử đều ĐẠT (100%), không phát hiện lỗi hay sai lệch hợp đồng OpenAPI nào.")
                     .totalTests(results.size())
                     .passedTests(passed)
                     .failedTests(0)
@@ -607,12 +607,12 @@ public class AiAssistantService {
                 .put("headerName", "Content-Type").put("operator", "CONTAINS").put("expected", "application/json");
         list.add(new CandidateSuggestion(
                 buildSuggestedCase(
-                        "[AI] " + method + " " + path + " - Latency SLA (<1500ms) & JSON Header Contract",
+                        "[AI] " + method + " " + path + " - Kiểm tra tốc độ SLA (<1500ms) & Header JSON",
                         "VALID",
                         slaRequest,
                         slaAssertions
                 ),
-                "Verifies the happy-path endpoint stays within 1500ms SLA and declares an application/json Content-Type header."
+                "Kiểm tra luồng chuẩn phản hồi dưới ngưỡng SLA 1500ms và trả đúng header Content-Type chứa application/json."
         ));
 
         // 2. Security / Injection Robustness on String Payload Fields
@@ -625,12 +625,12 @@ public class AiAssistantService {
                 sqliAssertions.addObject().put("id", "ai-sqli-status").put("type", "STATUS_CODE").put("expected", 400);
                 list.add(new CandidateSuggestion(
                         buildSuggestedCase(
-                                "[AI] " + method + " " + path + " - Injection/XSS Payload on '" + stringField + "'",
+                                "[AI] " + method + " " + path + " - Chèn chuỗi SQL Injection/XSS vào '" + stringField + "'",
                                 "NEGATIVE",
                                 sqliReq,
                                 sqliAssertions
                         ),
-                        "Tests input sanitization and validation resilience against SQL injection / XSS payloads in field '" + stringField + "'."
+                        "Kiểm tra khả năng lọc và chặn dữ liệu độc hại SQL Injection / XSS ở trường '" + stringField + "'."
                 ));
             }
 
@@ -646,12 +646,12 @@ public class AiAssistantService {
                 negAssertions.addObject().put("id", "ai-neg-status").put("type", "STATUS_CODE").put("expected", 400);
                 list.add(new CandidateSuggestion(
                         buildSuggestedCase(
-                                "[AI] " + method + " " + path + " - Extreme Negative Value on '" + numField + "'",
+                                "[AI] " + method + " " + path + " - Giá trị âm vượt biên cho '" + numField + "'",
                                 "BOUNDARY",
                                 negReq,
                                 negAssertions
                         ),
-                        "Probes server-side domain validation with an extreme negative numeric value (-999999) on '" + numField + "' to detect missing @Min constraints."
+                        "Gửi số âm cực đại (-999999) vào trường '" + numField + "' để phát hiện API thiếu kiểm tra ngưỡng @Min."
                 ));
             }
 
@@ -662,12 +662,12 @@ public class AiAssistantService {
             emptyAssertions.addObject().put("id", "ai-empty-status").put("type", "STATUS_CODE").put("expected", 400);
             list.add(new CandidateSuggestion(
                     buildSuggestedCase(
-                            "[AI] " + method + " " + path + " - Empty JSON Body (All Fields Missing)",
+                            "[AI] " + method + " " + path + " - Body JSON rỗng (thiếu toàn bộ trường)",
                             "MISSING_REQUIRED",
                             emptyBodyReq,
                             emptyAssertions
                     ),
-                    "Sends an empty JSON object '{}' to uncover NullPointerExceptions (HTTP 500) when controllers omit @Valid or null checks."
+                    "Gửi JSON rỗng '{}' để phát hiện lỗi sập server HTTP 500 (NullPointerException) khi Controller quên kiểm tra @Valid / null."
             ));
         }
 
@@ -681,12 +681,12 @@ public class AiAssistantService {
             notFoundAssertions.addObject().put("id", "ai-404-status").put("type", "STATUS_CODE").put("expected", 404);
             list.add(new CandidateSuggestion(
                     buildSuggestedCase(
-                            "[AI] " + method + " " + path + " - Non-Existent Resource ID Returns 404",
+                            "[AI] " + method + " " + path + " - ID không tồn tại phải trả 404",
                             "NEGATIVE",
                             notFoundReq,
                             notFoundAssertions
                     ),
-                    "Verifies the endpoint returns HTTP 404 Not Found instead of 200 OK or 500 when targeting a non-existent '" + paramName + "'."
+                    "Kiểm tra API trả đúng HTTP 404 Not Found thay vì 200 hoặc 500 khi truyền '" + paramName + "' không tồn tại."
             ));
         }
 
@@ -698,12 +698,12 @@ public class AiAssistantService {
             authAssertions.addObject().put("id", "ai-bad-auth-status").put("type", "STATUS_CODE").put("expected", 401);
             list.add(new CandidateSuggestion(
                     buildSuggestedCase(
-                            "[AI] " + method + " " + path + " - Tampered Bearer Token Rejected (401)",
+                            "[AI] " + method + " " + path + " - Token giả mạo phải bị chặn (401)",
                             "AUTH",
                             badAuthReq,
                             authAssertions
                     ),
-                    "Validates JWT signature verification and authentication enforcement by sending a malformed Bearer token."
+                    "Kiểm tra cơ chế xác thực chữ ký JWT bằng cách gửi Bearer token giả mạo và yêu cầu từ chối bằng HTTP 401."
             ));
         }
 
@@ -713,12 +713,12 @@ public class AiAssistantService {
             ctxAssertions.addObject().put("id", "ai-ctx-status").put("type", "STATUS_CODE").put("expected", expectedSuccessStatus(operation));
             list.add(new CandidateSuggestion(
                     buildSuggestedCase(
-                            "[AI] " + method + " " + path + " - Custom Scenario (" + truncate(promptContext, 60) + ")",
+                            "[AI] " + method + " " + path + " - Kịch bản theo yêu cầu (" + truncate(promptContext, 60) + ")",
                             "VALID",
                             ctxReq,
                             ctxAssertions
                     ),
-                    "Tailored check derived from reviewer prompt context: " + promptContext
+                    "Ca kiểm thử được gợi ý theo yêu cầu bổ sung của bạn: " + promptContext
             ));
         }
 
@@ -876,39 +876,39 @@ public class AiAssistantService {
                 issueType = "EXECUTION_ERROR";
                 severity = "HIGH";
                 rootCause = r.getErrorMessage() != null
-                        ? "Execution could not complete: " + r.getErrorMessage()
-                        : "Request failed due to unresolved runtime variable, network timeout, or connection error.";
-                recommendation = "Verify Environment baseUrl reachability and ensure all {{variable}} placeholders (e.g., auth_token) are defined in Environment Variables.";
+                        ? "Không thể thực thi yêu cầu HTTP: " + r.getErrorMessage()
+                        : "Yêu cầu bị lỗi do chưa khai báo biến môi trường {{...}}, hết thời gian chờ (timeout) hoặc không kết nối được máy chủ đích.";
+                recommendation = "Kiểm tra lại địa chỉ Base URL trong mục Môi trường và đảm bảo mọi biến {{ten_bien}} (vd: auth_token) đã được khai báo đầy đủ.";
             } else if (r.getHttpStatus() != null && r.getHttpStatus() >= 500) {
                 issueType = "SERVER_CRASH_5XX";
                 severity = "CRITICAL";
-                rootCause = "Endpoint returned HTTP " + r.getHttpStatus() + " during " + testType
-                        + " test, indicating an unhandled server exception (e.g. NullPointerException when required fields are omitted).";
-                recommendation = "Add @Valid / Bean Validation annotations (@NotNull, @NotBlank) and a global @RestControllerAdvice exception handler returning HTTP 400.";
+                rootCause = "API bị sập máy chủ và trả về HTTP " + r.getHttpStatus() + " khi chạy kiểm thử nhóm " + describeTestTypeShort(testType)
+                        + " — dấu hiệu máy chủ gặp ngoại lệ chưa được bắt (vd: NullPointerException khi thiếu trường bắt buộc).";
+                recommendation = "Thêm ràng buộc kiểm tra đầu vào (@Valid, @NotNull, @NotBlank) cho DTO và cấu hình @RestControllerAdvice để trả về HTTP 400 thay vì 500.";
             } else if ("AUTH".equalsIgnoreCase(testType) && r.getHttpStatus() != null && r.getHttpStatus() < 400) {
                 issueType = "BROKEN_AUTHENTICATION";
                 severity = "CRITICAL";
-                rootCause = "Security-protected endpoint returned HTTP " + r.getHttpStatus()
-                        + " without valid credentials instead of rejecting with HTTP 401/403.";
-                recommendation = "Enforce authentication middleware / Spring Security filter on this route and verify JWT/API-key validation before executing handler logic.";
+                rootCause = "API yêu cầu xác thực nhưng lại cho qua với HTTP " + r.getHttpStatus()
+                        + " ngay cả khi thiếu hoặc sai token, thay vì chặn bằng HTTP 401/403.";
+                recommendation = "Gắn bộ lọc xác thực (Spring Security / Auth Middleware) cho endpoint này và kiểm tra hợp lệ JWT/API Key trước khi xử lý nghiệp vụ.";
             } else if (hasFailedAssertionType(r.getAssertionDetails(), "JSON_SCHEMA")) {
                 issueType = "SCHEMA_CONTRACT_DRIFT";
                 severity = "HIGH";
-                rootCause = "Response JSON violated the OpenAPI Draft-7 schema contract (mismatched field names, missing required fields, or wrong data types).";
-                recommendation = "Align controller response DTO serialization with the OpenAPI specification or regenerate the OpenAPI contract.";
+                rootCause = "Dữ liệu JSON phản hồi không khớp với hợp đồng OpenAPI (Draft-7 Schema): bị đổi tên trường, thiếu trường bắt buộc hoặc sai kiểu dữ liệu.";
+                recommendation = "Đối chiếu lại Response DTO phía Backend với đặc tả OpenAPI để đồng bộ tên trường và kiểu dữ liệu, hoặc cập nhật lại file OpenAPI nếu API đã đổi thiết kế.";
             } else if (r.getHttpStatus() != null && r.getHttpStatus() >= 200 && r.getHttpStatus() < 300
                     && ("BOUNDARY".equalsIgnoreCase(testType) || "NEGATIVE".equalsIgnoreCase(testType)
                     || "MISSING_REQUIRED".equalsIgnoreCase(testType) || "TYPE_ERROR".equalsIgnoreCase(testType))) {
                 issueType = "MISSING_INPUT_VALIDATION";
                 severity = "HIGH";
-                rootCause = "Endpoint accepted invalid " + testType + " input and returned HTTP " + r.getHttpStatus()
-                        + " instead of rejecting with HTTP 400/422.";
-                recommendation = "Enforce schema constraints (@Min, @Max, @Size, @Email, @NotNull) on request DTOs and enable @Valid on controller parameters.";
+                rootCause = "API lại chấp nhận dữ liệu đầu vào không hợp lệ (nhóm " + describeTestTypeShort(testType) + ") và trả về HTTP " + r.getHttpStatus()
+                        + ", thay vì từ chối bằng mã lỗi HTTP 400/422.";
+                recommendation = "Bổ sung các ràng buộc kiểm tra (@Min, @Max, @Size, @Email, @NotNull) trên Request DTO và bật @Valid ở tham số Controller để chặn dữ liệu sai.";
             } else {
                 issueType = "ASSERTION_MISMATCH";
                 severity = "MEDIUM";
-                rootCause = r.getErrorMessage() != null ? r.getErrorMessage() : "Response did not match expected status/assertion rules.";
-                recommendation = "Inspect the Request/Response Diff in Test Run Detail to reconcile expected status codes or business logic.";
+                rootCause = formatAssertionMismatchVietnamese(r);
+                recommendation = "Mở chi tiết lần chạy (Xem & AI) để đối chiếu Request đã gửi, Response nhận về và điều chỉnh lại mã HTTP hoặc logic nghiệp vụ cho khớp kỳ vọng.";
             }
 
             String key = endpoint + "|" + issueType;
@@ -955,11 +955,50 @@ public class AiAssistantService {
         return findings.isEmpty() ? "HEALTHY" : "MEDIUM";
     }
 
+    private String describeTestTypeShort(String testType) {
+        return switch (testType.toUpperCase()) {
+            case "VALID" -> "VALID (dữ liệu hợp lệ)";
+            case "BOUNDARY" -> "BOUNDARY (giá trị biên)";
+            case "NEGATIVE" -> "NEGATIVE (dữ liệu sai định dạng/nghiệp vụ)";
+            case "MISSING_REQUIRED" -> "MISSING_REQUIRED (thiếu trường bắt buộc)";
+            case "TYPE_ERROR" -> "TYPE_ERROR (sai kiểu dữ liệu)";
+            case "AUTH" -> "AUTH (xác thực)";
+            default -> testType;
+        };
+    }
+
+    private String formatAssertionMismatchVietnamese(TestResultEntity r) {
+        JsonNode details = r.getAssertionDetails();
+        if (details != null && details.isArray()) {
+            for (JsonNode item : details) {
+                if (!item.path("passed").asBoolean(true)) {
+                    String type = item.path("type").asText("").toUpperCase();
+                    String expected = item.has("expected") && !item.get("expected").isNull() ? item.get("expected").asText() : "?";
+                    String actual = item.has("actual") && !item.get("actual").isNull() ? item.get("actual").asText() : "?";
+                    return switch (type) {
+                        case "STATUS_CODE" -> String.format("Sai mã trạng thái HTTP: kỳ vọng %s nhưng API thực tế trả về %s.", expected, actual);
+                        case "RESPONSE_TIME" -> String.format("Phản hồi quá chậm: vượt ngưỡng %s ms (thực tế %s ms).", expected, actual);
+                        case "HEADER" -> String.format("HTTP Header không khớp kỳ vọng (kỳ vọng %s, thực tế %s).", expected, actual);
+                        case "JSON_PATH" -> String.format("Giá trị trường JSON (JSONPath) không khớp kỳ vọng (kỳ vọng %s, thực tế %s).", expected, actual);
+                        default -> "Phản hồi không khớp tiêu chí kiểm tra (" + type + "): " + item.path("message").asText("");
+                    };
+                }
+            }
+        }
+        String raw = r.getErrorMessage();
+        if (raw != null && raw.contains("Expected HTTP status") && raw.contains("but received")) {
+            return raw.replace("STATUS_CODE:", "Sai mã HTTP:")
+                    .replace("Expected HTTP status", "kỳ vọng")
+                    .replace("but received", "nhưng thực tế nhận");
+        }
+        return raw != null ? "Phản hồi không khớp quy tắc chấm điểm: " + raw : "Phản hồi không khớp mã trạng thái hoặc quy tắc Assertion kỳ vọng.";
+    }
+
     private String buildRunSummary(int total, int passed, int failed, List<AiRunAnalysisResponse.Finding> findings) {
         long critical = findings.stream().filter(f -> "CRITICAL".equals(f.getSeverity())).count();
         long high = findings.stream().filter(f -> "HIGH".equals(f.getSeverity())).count();
         return String.format(
-                "Analyzed %d test executions (%d passed, %d failed/error). Identified %d distinct defect pattern(s) (%d CRITICAL, %d HIGH). Prioritize fixing server 5xx crashes, broken authentication checks, and OpenAPI schema/validation mismatches.",
+                "Đã phân tích %d ca kiểm thử (%d đạt, %d lỗi). Phát hiện %d nhóm nguyên nhân lỗi riêng biệt (%d mức CRITICAL, %d mức HIGH). Nên ưu tiên xử lý trước các lỗi sập máy chủ 5xx, lỗ hổng xác thực và thiếu kiểm tra dữ liệu đầu vào / lệch OpenAPI Schema.",
                 total, passed, failed, findings.size(), critical, high
         );
     }
@@ -969,8 +1008,9 @@ public class AiAssistantService {
             String promptContext,
             int maxSuggestions
     ) throws Exception {
-        String systemPrompt = "You are an API QA engineer. Return ONLY a JSON array of up to " + maxSuggestions
-                + " objects, each with keys: rationale (string), suggestedCase (object with name, testType in [VALID,BOUNDARY,NEGATIVE,MISSING_REQUIRED,TYPE_ERROR,AUTH], "
+        String systemPrompt = "You are an API QA engineer. Write all rationale explanations and test case names in clear, concise Vietnamese (keep standard technical terms like HTTP, JSON, Token, SQL Injection, Schema). "
+                + "Return ONLY a JSON array of up to " + maxSuggestions
+                + " objects, each with keys: rationale (string in Vietnamese), suggestedCase (object with name, testType in [VALID,BOUNDARY,NEGATIVE,MISSING_REQUIRED,TYPE_ERROR,AUTH], "
                 + "requestTemplate {method,path,headers,pathParams,queryParams,body}, assertionRules [{id,type,expected,operator,headerName,jsonPath}], extractionRules []).";
         String userPrompt = "OpenAPI operation: " + operation.getMethod() + " " + operation.getPath()
                 + "\nSummary: " + operation.getSummary()
@@ -990,7 +1030,7 @@ public class AiAssistantService {
         for (JsonNode item : parsed) {
             JsonNode sc = item.get("suggestedCase");
             if (sc != null && sc.isObject() && sc.has("requestTemplate") && sc.has("assertionRules")) {
-                results.add(new CandidateSuggestion(sc, item.path("rationale").asText("Suggested by LLM")));
+                results.add(new CandidateSuggestion(sc, item.path("rationale").asText("Đề xuất từ mô hình AI")));
             }
         }
         return results;
@@ -1002,7 +1042,7 @@ public class AiAssistantService {
             int failed,
             List<AiRunAnalysisResponse.Finding> findings
     ) throws Exception {
-        String systemPrompt = "You are a senior QA architect. Write a concise 2-3 sentence executive summary of REST API test failures and prioritized remediation advice.";
+        String systemPrompt = "Bạn là chuyên gia QA REST API. Hãy viết đoạn tóm tắt ngắn gọn 2-3 câu bằng tiếng Việt rõ ràng, dễ hiểu về nguyên nhân các lỗi trong lần chạy kiểm thử và thứ tự ưu tiên khắc phục (giữ nguyên các thuật ngữ chuyên ngành như HTTP 500, OpenAPI Schema, JWT, @Valid). Không dùng markdown tiêu đề.";
         String userPrompt = "Total=" + total + ", Passed=" + passed + ", Failed=" + failed
                 + "\nFindings JSON: " + objectMapper.writeValueAsString(findings);
         return callOpenAiCompatibleChat(systemPrompt, userPrompt);

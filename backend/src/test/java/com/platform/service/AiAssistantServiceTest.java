@@ -255,6 +255,8 @@ class AiAssistantServiceTest {
         assertFalse(analysis.getFindings().isEmpty());
         assertTrue(analysis.getFindings().stream().anyMatch(f -> "SERVER_CRASH_5XX".equals(f.getIssueType())));
         assertTrue(analysis.getFindings().stream().anyMatch(f -> "BROKEN_AUTHENTICATION".equals(f.getIssueType())));
+        assertTrue(analysis.getSummary().contains("Đã phân tích"));
+        assertTrue(analysis.getFindings().stream().allMatch(f -> f.getRootCause().contains("HTTP") && !f.getRecommendation().isBlank()));
     }
 
     @Test
