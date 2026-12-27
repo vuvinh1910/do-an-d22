@@ -74,7 +74,7 @@ export const TestCasesPage: React.FC = () => {
         setBulkSuiteId(suiteList[0].id);
       }
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to load test cases & OpenAPI specs', 'error');
+      showToast(err.response?.data?.message || 'Không tải được danh sách Test Case và OpenAPI', 'error');
     } finally {
       setLoading(false);
     }
@@ -120,14 +120,14 @@ export const TestCasesPage: React.FC = () => {
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm('Delete this test case?')) return;
+    if (!window.confirm('Bạn có chắc muốn xóa Test Case này?')) return;
     try {
       await testcaseApi.deleteTestCase(id);
-      showToast('Test case deleted', 'success');
+      showToast('Đã xóa Test Case', 'success');
       setTestCases((prev) => prev.filter((tc) => tc.id !== id));
       setSelectedIds((prev) => prev.filter((sid) => sid !== id));
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to delete test case', 'error');
+      showToast(err.response?.data?.message || 'Không xóa được Test Case', 'error');
     }
   };
 
@@ -244,13 +244,13 @@ export const TestCasesPage: React.FC = () => {
     return filteredOperations.slice(start, start + opPageSize);
   }, [filteredOperations, opPage, opPageSize]);
 
-  if (loading) return <LoadingSpinner message="Loading test cases and OpenAPI explorer..." />;
+  if (loading) return <LoadingSpinner message="Đang tải kho Test Case và OpenAPI..." />;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
         <div>
-          <h1 style={{ fontSize: '24px', fontWeight: 700 }}>Test Cases &amp; OpenAPI Explorer</h1>
+          <h1 style={{ fontSize: '24px', fontWeight: 700 }}>Kho Ca kiểm thử (Test Cases) &amp; OpenAPI</h1>
           <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginTop: '4px' }}>
             Quản lý toàn bộ Test Case với trình chỉnh sửa trực quan, tìm kiếm, lọc nhanh và phân trang.
           </p>
@@ -271,7 +271,7 @@ export const TestCasesPage: React.FC = () => {
           }}
         >
           <Plus size={18} />
-          <span>New Test Case</span>
+          <span>Tạo Test Case mới</span>
         </button>
       </div>
 
@@ -309,7 +309,7 @@ export const TestCasesPage: React.FC = () => {
           }}
         >
           <GitBranch size={16} />
-          <span>OpenAPI Explorer ({operations.length} endpoints)</span>
+          <span>Danh sách Endpoint OpenAPI ({operations.length} endpoints)</span>
         </button>
       </div>
 
@@ -328,7 +328,7 @@ export const TestCasesPage: React.FC = () => {
             </div>
 
             <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} style={{ width: '185px' }}>
-              <option value="ALL">All Types</option>
+              <option value="ALL">Tất cả loại</option>
               <option value="VALID">VALID</option>
               <option value="BOUNDARY">BOUNDARY</option>
               <option value="NEGATIVE">NEGATIVE</option>
@@ -338,7 +338,7 @@ export const TestCasesPage: React.FC = () => {
             </select>
 
             <select value={methodFilter} onChange={(e) => setMethodFilter(e.target.value)} style={{ width: '140px' }}>
-              <option value="ALL">All Methods</option>
+              <option value="ALL">Tất cả Method</option>
               <option value="GET">GET</option>
               <option value="POST">POST</option>
               <option value="PUT">PUT</option>
@@ -389,7 +389,7 @@ export const TestCasesPage: React.FC = () => {
                       onClick={handleBulkAddToSuite}
                       style={{ padding: '6px 12px', borderRadius: '6px', backgroundColor: 'var(--success)', color: '#fff', fontSize: '12px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '5px' }}
                     >
-                      <FolderPlus size={13} /> Add to Suite
+                      <FolderPlus size={13} /> Thêm vào Suite
                     </button>
                   </>
                 )}
@@ -399,7 +399,7 @@ export const TestCasesPage: React.FC = () => {
                   onClick={handleBulkDelete}
                   style={{ padding: '6px 12px', borderRadius: '6px', backgroundColor: 'rgba(239,68,68,0.18)', color: '#fca5a5', fontSize: '12px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '5px' }}
                 >
-                  <Trash2 size={13} /> Delete Selected
+                  <Trash2 size={13} /> Xóa mục đã chọn
                 </button>
               </div>
             </div>
@@ -408,9 +408,9 @@ export const TestCasesPage: React.FC = () => {
           {filteredCases.length === 0 ? (
             <EmptyState
               icon={FileCode2}
-              title="No test cases found"
-              description="Import an OpenAPI spec via OpenAPI Specs or create a custom test case manually."
-              actionText="+ New Test Case"
+              title="Chưa tìm thấy Test Case nào"
+              description="Hãy nạp đặc tả OpenAPI ở mục Đặc tả API (Specs) để sinh tự động, hoặc bấm Tạo Test Case mới."
+              actionText="+ Tạo Test Case mới"
               onAction={() => setIsCreateOpen(true)}
             />
           ) : (
@@ -448,12 +448,12 @@ export const TestCasesPage: React.FC = () => {
                           )}
                         </button>
                       </th>
-                      <th>Name</th>
-                      <th>Type</th>
-                      <th>Status</th>
+                      <th>Tên Test Case</th>
+                      <th>Loại</th>
+                      <th>Trạng thái</th>
                       <th>Endpoint</th>
-                      <th>Assertions</th>
-                      <th style={{ textAlign: 'right' }}>Actions</th>
+                      <th>Assertion</th>
+                      <th style={{ textAlign: 'right' }}>Thao tác</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -474,7 +474,7 @@ export const TestCasesPage: React.FC = () => {
                         <td>{renderTestTypeBadge(tc.testType)}</td>
                         <td>
                           <Badge variant={tc.isActive === false ? 'neutral' : 'success'}>
-                            {tc.isActive === false ? 'Disabled' : 'Active'}
+                            {tc.isActive === false ? 'Tắt' : 'Bật'}
                           </Badge>
                         </td>
                         <td>
@@ -510,21 +510,21 @@ export const TestCasesPage: React.FC = () => {
                             </button>
                             <button
                               onClick={() => setSelectedCase(tc)}
-                              title="Inspect Payload"
+                              title="Xem chi tiết"
                               style={{ padding: '5px 8px', backgroundColor: 'rgba(255,255,255,0.06)', color: 'var(--text-muted)', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px' }}
                             >
-                              <Eye size={14} /> View
+                              <Eye size={14} /> Xem
                             </button>
                             <button
                               onClick={() => setEditingCase(tc)}
-                              title="Edit Test Case"
+                              title="Chỉnh sửa"
                               style={{ padding: '5px 8px', backgroundColor: 'rgba(59,130,246,0.14)', color: '#93c5fd', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px' }}
                             >
-                              <Edit3 size={14} /> Edit
+                              <Edit3 size={14} /> Sửa
                             </button>
                             <button
                               onClick={() => handleDelete(tc.id)}
-                              title="Delete"
+                              title="Xóa"
                               style={{ padding: '5px', backgroundColor: 'rgba(239,68,68,0.1)', color: '#f87171', borderRadius: '6px' }}
                             >
                               <Trash2 size={14} />
@@ -553,14 +553,14 @@ export const TestCasesPage: React.FC = () => {
           {specs.length === 0 && operations.length === 0 ? (
             <EmptyState
               icon={GitBranch}
-              title="No OpenAPI Specifications imported yet"
-              description="Once an OpenAPI spec (JSON/YAML) is imported via the OpenAPI Specs tab, its parsed endpoints and schemas will appear here."
+              title="Chưa nạp đặc tả OpenAPI nào"
+              description="Sau khi nạp tệp OpenAPI (JSON/YAML) ở mục Đặc tả API (Specs), danh sách endpoint và schema sẽ hiển thị tại đây."
             />
           ) : (
             <div className="split-layout">
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 <h4 style={{ fontSize: '13px', textTransform: 'uppercase', color: 'var(--text-dim)', letterSpacing: '0.05em' }}>
-                  Imported Specifications ({specs.length})
+                  Đặc tả đã nạp ({specs.length})
                 </h4>
                 {specs.map((spec) => (
                   <div
@@ -608,9 +608,9 @@ export const TestCasesPage: React.FC = () => {
                     <thead>
                       <tr>
                         <th>Method</th>
-                        <th>Path</th>
+                        <th>Đường dẫn (Path)</th>
                         <th>Operation ID</th>
-                        <th>Summary</th>
+                        <th>Mô tả</th>
                         <th style={{ textAlign: 'right' }}>Schema</th>
                       </tr>
                     </thead>
@@ -626,7 +626,7 @@ export const TestCasesPage: React.FC = () => {
                               onClick={() => setSelectedOp(op)}
                               style={{ padding: '4px 10px', backgroundColor: 'rgba(255,255,255,0.06)', color: 'var(--text-muted)', borderRadius: '6px', fontSize: '12px' }}
                             >
-                              Inspect
+                              Xem Schema
                             </button>
                           </td>
                         </tr>
@@ -667,7 +667,7 @@ export const TestCasesPage: React.FC = () => {
                 }}
                 style={{ padding: '6px 12px', backgroundColor: 'var(--primary)', color: '#fff', borderRadius: '6px', fontSize: '12px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '5px' }}
               >
-                <Edit3 size={13} /> Edit
+                <Edit3 size={13} /> Sửa
               </button>
             </div>
 
@@ -695,7 +695,7 @@ export const TestCasesPage: React.FC = () => {
       <Modal
         isOpen={!!addToSuiteCase}
         onClose={() => setAddToSuiteCase(null)}
-        title="Add Test Case to Test Suite"
+        title="Thêm Test Case vào Test Suite"
         maxWidth="480px"
       >
         <form onSubmit={handleQuickAddToSuite} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -720,14 +720,14 @@ export const TestCasesPage: React.FC = () => {
               onClick={() => setAddToSuiteCase(null)}
               style={{ padding: '8px 14px', backgroundColor: 'transparent', color: 'var(--text-muted)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius)' }}
             >
-              Cancel
+              Hủy
             </button>
             <button
               type="submit"
               disabled={addingToSuite}
               style={{ padding: '8px 16px', backgroundColor: 'var(--primary)', color: '#fff', borderRadius: 'var(--radius)', fontWeight: 600 }}
             >
-              {addingToSuite ? 'Adding...' : 'Add to Suite'}
+              {addingToSuite ? 'Đang thêm...' : 'Thêm vào Suite'}
             </button>
           </div>
         </form>

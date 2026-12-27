@@ -41,7 +41,7 @@ export const DashboardPage: React.FC = () => {
     dashboardApi
       .getDashboardMetrics(projectId)
       .then(setMetrics)
-      .catch((err) => showToast(err.response?.data?.message || 'Failed to load dashboard metrics', 'error'))
+      .catch((err) => showToast(err.response?.data?.message || 'Không tải được số liệu tổng quan', 'error'))
       .finally(() => setLoading(false));
   };
 
@@ -49,7 +49,7 @@ export const DashboardPage: React.FC = () => {
     loadMetrics();
   }, [projectId]);
 
-  if (loading) return <LoadingSpinner message="Loading dashboard analytics..." />;
+  if (loading) return <LoadingSpinner message="Đang tải thống kê dự án..." />;
   if (!metrics) return null;
 
   const totalExecuted = metrics.passedTests + metrics.failedTests;
@@ -96,7 +96,7 @@ export const DashboardPage: React.FC = () => {
       {/* Header + Quick Actions */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
         <div>
-          <h1 style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-main)' }}>Project Dashboard</h1>
+          <h1 style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-main)' }}>Tổng quan dự án</h1>
           <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginTop: '4px' }}>
             Tổng quan độ phủ kiểm thử, tỷ lệ đạt và truy cập nhanh quy trình kiểm thử API tự động.
           </p>
@@ -117,7 +117,7 @@ export const DashboardPage: React.FC = () => {
               fontWeight: 600,
             }}
           >
-            <RefreshCw size={14} /> Refresh
+            <RefreshCw size={14} /> Làm mới
           </button>
           <Link
             to={`/projects/${projectId}/specs`}
@@ -134,7 +134,7 @@ export const DashboardPage: React.FC = () => {
               textDecoration: 'none',
             }}
           >
-            <FileJson size={14} /> Import Spec
+            <FileJson size={14} /> Nạp OpenAPI Spec
           </Link>
           <Link
             to={`/projects/${projectId}/ai-suggestions`}
@@ -151,7 +151,7 @@ export const DashboardPage: React.FC = () => {
               textDecoration: 'none',
             }}
           >
-            <Sparkles size={14} /> AI Assistant
+            <Sparkles size={14} /> Trợ lý AI
           </Link>
           {outletCtx?.openRunModal && (
             <button
@@ -168,7 +168,7 @@ export const DashboardPage: React.FC = () => {
                 fontWeight: 600,
               }}
             >
-              <PlayCircle size={15} /> Run Test Suite
+              <PlayCircle size={15} /> Chạy Test Suite
             </button>
           )}
         </div>
@@ -235,46 +235,46 @@ export const DashboardPage: React.FC = () => {
       {/* Top KPI cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
         <MetricCard
-          title="Total Test Cases"
+          title="Tổng số Test Case"
           value={metrics.totalTestCases}
           icon={FileCode2}
           iconColor="var(--primary)"
-          subtitle="Registered in project"
+          subtitle="Đã tạo trong dự án"
         />
         <MetricCard
-          title="Total Test Runs"
+          title="Tổng số lần chạy"
           value={metrics.totalRuns}
           icon={PlayCircle}
           iconColor="var(--info)"
-          subtitle="All execution jobs"
+          subtitle="Tất cả Test Run"
         />
         <MetricCard
-          title="Passed Tests"
+          title="Ca kiểm thử Đạt"
           value={metrics.passedTests}
           icon={CheckCircle2}
           iconColor="var(--success)"
-          subtitle="Assertions matched"
+          subtitle="Khớp hết Assertion"
         />
         <MetricCard
-          title="Failed Tests"
+          title="Ca kiểm thử Lỗi"
           value={metrics.failedTests}
           icon={XCircle}
           iconColor="var(--danger)"
-          subtitle="Defects or errors"
+          subtitle="Phát hiện lỗi / sai lệch"
         />
         <MetricCard
-          title="Overall Pass Rate"
+          title="Tỷ lệ Đạt chung"
           value={`${metrics.passRate.toFixed(1)}%`}
           icon={TrendingUp}
           iconColor={metrics.passRate >= 80 ? 'var(--success)' : 'var(--warning)'}
-          subtitle={`${totalExecuted} total executions`}
+          subtitle={`${totalExecuted} lượt thực thi`}
         />
         <MetricCard
-          title="Avg Execution Time"
+          title="Thời gian chạy TB"
           value={formatDuration(metrics.averageExecutionTime)}
           icon={Clock}
           iconColor="var(--warning)"
-          subtitle="Completed runs"
+          subtitle="Các lần chạy hoàn tất"
         />
       </div>
 
@@ -292,14 +292,14 @@ export const DashboardPage: React.FC = () => {
             gap: '16px',
           }}
         >
-          <h3 style={{ fontSize: '16px', fontWeight: 600 }}>Pass / Fail Distribution</h3>
+          <h3 style={{ fontSize: '16px', fontWeight: 600 }}>Tỷ lệ Đạt / Lỗi</h3>
           <ProgressBar passed={metrics.passedTests} failed={metrics.failedTests} total={totalExecuted} height={14} />
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: 'var(--text-muted)' }}>
             <span style={{ color: '#34d399', fontWeight: 600 }}>
-              Passed: {metrics.passedTests} ({totalExecuted > 0 ? ((metrics.passedTests / totalExecuted) * 100).toFixed(1) : 0}%)
+              Đạt (Passed): {metrics.passedTests} ({totalExecuted > 0 ? ((metrics.passedTests / totalExecuted) * 100).toFixed(1) : 0}%)
             </span>
             <span style={{ color: '#f87171', fontWeight: 600 }}>
-              Failed: {metrics.failedTests} ({totalExecuted > 0 ? ((metrics.failedTests / totalExecuted) * 100).toFixed(1) : 0}%)
+              Lỗi (Failed): {metrics.failedTests} ({totalExecuted > 0 ? ((metrics.failedTests / totalExecuted) * 100).toFixed(1) : 0}%)
             </span>
           </div>
         </div>
@@ -316,9 +316,9 @@ export const DashboardPage: React.FC = () => {
             gap: '14px',
           }}
         >
-          <h3 style={{ fontSize: '16px', fontWeight: 600 }}>Test Type Distribution</h3>
+          <h3 style={{ fontSize: '16px', fontWeight: 600 }}>Phân bố theo nhóm Test Type</h3>
           {typeEntries.length === 0 ? (
-            <p style={{ color: 'var(--text-dim)', fontSize: '13px' }}>No executed test results yet.</p>
+            <p style={{ color: 'var(--text-dim)', fontSize: '13px' }}>Chưa có dữ liệu chạy kiểm thử.</p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               {typeEntries.map(([type, count]) => {
@@ -359,12 +359,12 @@ export const DashboardPage: React.FC = () => {
             alignItems: 'center',
           }}
         >
-          <h3 style={{ fontSize: '16px', fontWeight: 600 }}>Recent Test Runs</h3>
+          <h3 style={{ fontSize: '16px', fontWeight: 600 }}>Các lần chạy gần đây</h3>
           <Link
             to={`/projects/${projectId}/runs`}
             style={{ fontSize: '13px', display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 600 }}
           >
-            View All Runs <ArrowRight size={14} />
+            Xem tất cả <ArrowRight size={14} />
           </Link>
         </div>
 
@@ -372,8 +372,8 @@ export const DashboardPage: React.FC = () => {
           <div style={{ padding: '24px' }}>
             <EmptyState
               icon={PlayCircle}
-              title="No test runs yet"
-              description="Create an environment and test suite, then click RUN TEST to execute your first test run."
+              title="Chưa có lần chạy nào"
+              description="Hãy tạo Environment và Test Suite, sau đó bấm nút CHẠY KIỂM THỬ để chạy lần đầu tiên."
             />
           </div>
         ) : (
@@ -381,14 +381,14 @@ export const DashboardPage: React.FC = () => {
             <table>
               <thead>
                 <tr>
-                  <th>Suite</th>
-                  <th>Environment</th>
-                  <th>Status</th>
-                  <th>Total</th>
-                  <th>Passed</th>
-                  <th>Failed</th>
-                  <th>Pass Rate</th>
-                  <th>Created At</th>
+                  <th>Bộ kiểm thử (Suite)</th>
+                  <th>Môi trường</th>
+                  <th>Trạng thái</th>
+                  <th>Tổng</th>
+                  <th>Đạt</th>
+                  <th>Lỗi</th>
+                  <th>Tỷ lệ đạt</th>
+                  <th>Thời gian</th>
                 </tr>
               </thead>
               <tbody>

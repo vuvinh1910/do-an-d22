@@ -62,7 +62,7 @@ export const RunModal: React.FC<RunModalProps> = ({
             setSelectedSuiteId(sts[0].id);
           }
         } catch (err: any) {
-          showToast(err.response?.data?.message || 'Failed to load environments or suites', 'error');
+          showToast(err.response?.data?.message || 'Không tải được danh sách môi trường hoặc bộ kiểm thử', 'error');
         } finally {
           setLoading(false);
         }
@@ -75,7 +75,7 @@ export const RunModal: React.FC<RunModalProps> = ({
   const handleRun = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedSuiteId || !selectedEnvId) {
-      showToast('Please select both a Test Suite and an Environment', 'error');
+      showToast('Vui lòng chọn cả Test Suite và Environment', 'error');
       return;
     }
 
@@ -91,11 +91,11 @@ export const RunModal: React.FC<RunModalProps> = ({
         stopOnFirstFailure,
       });
 
-      showToast('Test execution initiated successfully!', 'success');
+      showToast('Đã gửi lệnh chạy kiểm thử thành công!', 'success');
       onClose();
       navigate(`/projects/${projectId}/runs/${run.id}`);
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to trigger test run', 'error');
+      showToast(err.response?.data?.message || 'Không thể khởi chạy kiểm thử', 'error');
     } finally {
       setSubmitting(false);
     }
@@ -105,7 +105,7 @@ export const RunModal: React.FC<RunModalProps> = ({
   const isEmptySuite = selectedSuiteObj !== null && selectedSuiteObj.testCaseCount === 0;
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Execute Test Suite">
+    <Modal isOpen={isOpen} onClose={onClose} title="Chạy bộ kiểm thử (Test Suite)">
       <form onSubmit={handleRun} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
         {!loading && (suites.length === 0 || environments.length === 0) && (
           <div style={{ padding: '10px 12px', borderRadius: 'var(--radius)', backgroundColor: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.35)', color: '#fde68a', fontSize: '12px', display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
@@ -128,7 +128,7 @@ export const RunModal: React.FC<RunModalProps> = ({
             disabled={loading || submitting}
             required
           >
-            {suites.length === 0 && <option value="">No suites available</option>}
+            {suites.length === 0 && <option value="">Chưa có Test Suite nào</option>}
             {suites.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name} ({s.testCaseCount} test cases)
@@ -144,7 +144,7 @@ export const RunModal: React.FC<RunModalProps> = ({
 
         <div>
           <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>
-            Target Environment *
+            Môi trường chạy (Environment) *
           </label>
           <select
             value={selectedEnvId}
@@ -152,10 +152,10 @@ export const RunModal: React.FC<RunModalProps> = ({
             disabled={loading || submitting}
             required
           >
-            {environments.length === 0 && <option value="">No environments available</option>}
+            {environments.length === 0 && <option value="">Chưa có Environment nào</option>}
             {environments.map((env) => (
               <option key={env.id} value={env.id}>
-                {env.name} ({env.baseUrl}) {env.isDefault ? '— [Default]' : ''}
+                {env.name} ({env.baseUrl}) {env.isDefault ? '— [Mặc định]' : ''}
               </option>
             ))}
           </select>
@@ -176,7 +176,7 @@ export const RunModal: React.FC<RunModalProps> = ({
             }}
           >
             <Settings2 size={15} />
-            <span>{showAdvanced ? 'Hide Advanced Settings' : 'Show Advanced Settings'}</span>
+            <span>{showAdvanced ? 'Ẩn cấu hình nâng cao' : 'Hiện cấu hình nâng cao'}</span>
           </button>
         </div>
 
@@ -195,7 +195,7 @@ export const RunModal: React.FC<RunModalProps> = ({
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', marginBottom: '4px' }}>
-                  Step Timeout (ms)
+                  Timeout mỗi bước (ms)
                 </label>
                 <input
                   type="number"
@@ -207,7 +207,7 @@ export const RunModal: React.FC<RunModalProps> = ({
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', marginBottom: '4px' }}>
-                  Max Retries
+                  Số lần thử lại (Max Retries)
                 </label>
                 <input
                   type="number"
@@ -250,7 +250,7 @@ export const RunModal: React.FC<RunModalProps> = ({
               fontSize: '14px',
             }}
           >
-            Cancel
+            Hủy
           </button>
           <button
             type="submit"
@@ -269,7 +269,7 @@ export const RunModal: React.FC<RunModalProps> = ({
             }}
           >
             <PlayCircle size={18} />
-            <span>{submitting ? 'Dispatching Job...' : 'Run Test'}</span>
+            <span>{submitting ? 'Đang gửi lệnh...' : 'Chạy kiểm thử'}</span>
           </button>
         </div>
       </form>

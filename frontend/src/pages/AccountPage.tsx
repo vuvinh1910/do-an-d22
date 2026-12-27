@@ -25,16 +25,16 @@ export const AccountPage: React.FC = () => {
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!fullName.trim()) {
-      showToast('Full name is required', 'error');
+      showToast('Vui lòng nhập họ và tên', 'error');
       return;
     }
     setSavingProfile(true);
     try {
       await authApi.updateProfile(fullName.trim());
       await refreshUser();
-      showToast('Profile updated successfully', 'success');
+      showToast('Đã cập nhật thông tin tài khoản', 'success');
     } catch (err: any) {
-      showToast(err?.response?.data?.message || 'Failed to update profile', 'error');
+      showToast(err?.response?.data?.message || 'Không cập nhật được thông tin', 'error');
     } finally {
       setSavingProfile(false);
     }
@@ -43,11 +43,11 @@ export const AccountPage: React.FC = () => {
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (newPassword.length < 6) {
-      showToast('New password must be at least 6 characters', 'error');
+      showToast('Mật khẩu mới cần tối thiểu 6 ký tự', 'error');
       return;
     }
     if (newPassword !== confirmPassword) {
-      showToast('Password confirmation does not match', 'error');
+      showToast('Mật khẩu xác nhận không khớp', 'error');
       return;
     }
     setChangingPass(true);
@@ -56,9 +56,9 @@ export const AccountPage: React.FC = () => {
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      showToast('Password changed successfully', 'success');
+      showToast('Đã đổi mật khẩu thành công', 'success');
     } catch (err: any) {
-      showToast(err?.response?.data?.message || 'Failed to change password', 'error');
+      showToast(err?.response?.data?.message || 'Không đổi được mật khẩu', 'error');
     } finally {
       setChangingPass(false);
     }
@@ -75,9 +75,9 @@ export const AccountPage: React.FC = () => {
   return (
     <div style={{ maxWidth: '880px', margin: '0 auto', padding: '32px 24px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <div>
-        <h1 style={{ fontSize: '24px', fontWeight: 700, marginBottom: '6px' }}>Account & Security</h1>
+        <h1 style={{ fontSize: '24px', fontWeight: 700, marginBottom: '6px' }}>Tài khoản &amp; Bảo mật</h1>
         <p style={{ color: 'var(--text-muted)', fontSize: '14px' }}>
-          Manage your account information, verify role and status, and update your password.
+          Quản lý thông tin cá nhân, vai trò hệ thống và đổi mật khẩu đăng nhập.
         </p>
       </div>
 
@@ -118,7 +118,7 @@ export const AccountPage: React.FC = () => {
             }}
           >
             <ShieldCheck size={14} />
-            Role: {user?.role || 'USER'}
+            Vai trò: {user?.role || 'USER'}
           </span>
 
           <span
@@ -135,7 +135,7 @@ export const AccountPage: React.FC = () => {
             }}
           >
             <CheckCircle2 size={14} />
-            Status: {status}
+            Trạng thái: {status}
           </span>
         </div>
       </div>
@@ -144,7 +144,7 @@ export const AccountPage: React.FC = () => {
       <div className="card">
         <h2 style={{ fontSize: '16px', fontWeight: 600, marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
           <UserIcon size={18} color="var(--primary)" />
-          Profile Information
+          Thông tin cá nhân
         </h2>
         <form onSubmit={handleSaveProfile} style={{ display: 'flex', flexDirection: 'column', gap: '14px', maxWidth: '480px' }}>
           <div>
@@ -152,12 +152,12 @@ export const AccountPage: React.FC = () => {
             <input type="email" value={user?.email || ''} disabled style={{ opacity: 0.7 }} />
           </div>
           <div>
-            <label style={{ display: 'block', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '6px' }}>Full Name</label>
+            <label style={{ display: 'block', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '6px' }}>Họ và tên</label>
             <input
               type="text"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              placeholder="Your full name"
+              placeholder="Nhập họ tên của bạn"
               required
             />
           </div>
@@ -178,7 +178,7 @@ export const AccountPage: React.FC = () => {
               }}
             >
               <Save size={15} />
-              {savingProfile ? 'Saving...' : 'Save Changes'}
+              {savingProfile ? 'Đang lưu...' : 'Lưu thay đổi'}
             </button>
           </div>
         </form>
@@ -188,11 +188,11 @@ export const AccountPage: React.FC = () => {
       <div className="card">
         <h2 style={{ fontSize: '16px', fontWeight: 600, marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
           <KeyRound size={18} color="var(--primary)" />
-          Change Password
+          Đổi mật khẩu
         </h2>
         <form onSubmit={handleChangePassword} style={{ display: 'flex', flexDirection: 'column', gap: '14px', maxWidth: '480px' }}>
           <div>
-            <label style={{ display: 'block', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '6px' }}>Current Password</label>
+            <label style={{ display: 'block', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '6px' }}>Mật khẩu hiện tại</label>
             <input
               type="password"
               value={currentPassword}
@@ -201,7 +201,7 @@ export const AccountPage: React.FC = () => {
             />
           </div>
           <div>
-            <label style={{ display: 'block', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '6px' }}>New Password (min 6 characters)</label>
+            <label style={{ display: 'block', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '6px' }}>Mật khẩu mới (tối thiểu 6 ký tự)</label>
             <input
               type="password"
               value={newPassword}
@@ -211,7 +211,7 @@ export const AccountPage: React.FC = () => {
             />
           </div>
           <div>
-            <label style={{ display: 'block', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '6px' }}>Confirm New Password</label>
+            <label style={{ display: 'block', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '6px' }}>Nhập lại mật khẩu mới</label>
             <input
               type="password"
               value={confirmPassword}
@@ -237,7 +237,7 @@ export const AccountPage: React.FC = () => {
               }}
             >
               <KeyRound size={15} />
-              {changingPass ? 'Updating...' : 'Update Password'}
+              {changingPass ? 'Đang cập nhật...' : 'Cập nhật mật khẩu'}
             </button>
           </div>
         </form>

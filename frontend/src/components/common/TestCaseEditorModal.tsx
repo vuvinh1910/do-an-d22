@@ -276,8 +276,8 @@ export const TestCaseEditorModal: React.FC<TestCaseEditorModalProps> = ({
     }
   };
 
-  const modalTitle = title || (initialCase ? 'Edit Test Case' : 'Create New Test Case');
-  const btnText = submitLabel || (initialCase ? 'Save Changes' : 'Create Test Case');
+  const modalTitle = title || (initialCase ? 'Chỉnh sửa Test Case' : 'Tạo Test Case mới');
+  const btnText = submitLabel || (initialCase ? 'Lưu thay đổi' : 'Tạo Test Case');
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={modalTitle} maxWidth="840px">
@@ -297,7 +297,7 @@ export const TestCaseEditorModal: React.FC<TestCaseEditorModalProps> = ({
                 color: editorMode === 'visual' ? '#fff' : 'var(--text-muted)',
               }}
             >
-              <SlidersHorizontal size={13} /> Visual Builder
+              <SlidersHorizontal size={13} /> Trực quan (Visual)
             </button>
             <button
               type="button"
@@ -308,7 +308,7 @@ export const TestCaseEditorModal: React.FC<TestCaseEditorModalProps> = ({
                 color: editorMode === 'json' ? '#fff' : 'var(--text-muted)',
               }}
             >
-              <Code2 size={13} /> Advanced JSON
+              <Code2 size={13} /> JSON nâng cao
             </button>
           </div>
         </div>
@@ -323,19 +323,19 @@ export const TestCaseEditorModal: React.FC<TestCaseEditorModalProps> = ({
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 180px', gap: '12px' }}>
           <div>
             <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '4px' }}>
-              Test Case Name *
+              Tên Test Case *
             </label>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g., [VALID] Create user returns 201"
+              placeholder="VD: [VALID] Tạo người dùng trả về 201"
               required
             />
           </div>
           <div>
             <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '4px' }}>
-              Test Type
+              Loại kiểm thử (Test Type)
             </label>
             <select value={testType} onChange={(e) => setTestType(e.target.value)}>
               {TEST_TYPES.map((t) => (
@@ -363,7 +363,7 @@ export const TestCaseEditorModal: React.FC<TestCaseEditorModalProps> = ({
             <div style={{ display: 'grid', gridTemplateColumns: '130px 1fr', gap: '10px', alignItems: 'end' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '4px' }}>
-                  Method
+                  Phương thức
                 </label>
                 <select value={method} onChange={(e) => setMethod(e.target.value)}>
                   {HTTP_METHODS.map((m) => (
@@ -373,7 +373,7 @@ export const TestCaseEditorModal: React.FC<TestCaseEditorModalProps> = ({
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '4px' }}>
-                  Endpoint Path * <span style={{ fontWeight: 400, color: 'var(--text-dim)' }}>(hỗ trợ {'{id}'} và {'{{variable}}'})</span>
+                  Đường dẫn API (Path) * <span style={{ fontWeight: 400, color: 'var(--text-dim)' }}>(hỗ trợ {'{id}'} và {'{{variable}}'})</span>
                 </label>
                 <input
                   type="text"
@@ -871,14 +871,14 @@ export const TestCaseEditorModal: React.FC<TestCaseEditorModalProps> = ({
             onClick={onClose}
             style={{ padding: '8px 16px', backgroundColor: 'transparent', color: 'var(--text-muted)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius)' }}
           >
-            Cancel
+            Hủy
           </button>
           <button
             type="submit"
             disabled={saving}
             style={{ padding: '8px 18px', backgroundColor: 'var(--primary)', color: '#fff', borderRadius: 'var(--radius)', fontWeight: 600 }}
           >
-            {saving ? 'Saving...' : btnText}
+            {saving ? 'Đang lưu...' : btnText}
           </button>
         </div>
       </form>

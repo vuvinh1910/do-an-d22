@@ -41,7 +41,7 @@ export const Navbar: React.FC = () => {
             <Layers color="var(--primary)" size={20} />
           </div>
           <span style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text-main)', letterSpacing: '-0.01em', whiteSpace: 'nowrap' }}>
-            OpenAPI Testing Platform
+            Nền tảng Kiểm thử OpenAPI
           </span>
         </Link>
 
@@ -62,7 +62,7 @@ export const Navbar: React.FC = () => {
               }}
             >
               <FolderGit2 size={16} />
-              <span>Projects</span>
+              <span>Dự án</span>
             </Link>
             {user?.role === 'ADMIN' && (
               <Link
@@ -80,7 +80,7 @@ export const Navbar: React.FC = () => {
                 }}
               >
                 <Shield size={16} />
-                <span>Users</span>
+                <span>Tài khoản</span>
               </Link>
             )}
           </nav>
@@ -92,7 +92,7 @@ export const Navbar: React.FC = () => {
           <>
             <Link
               to="/account"
-              title="Account & Security"
+              title="Tài khoản & Bảo mật"
               style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', fontSize: '13px', textDecoration: 'none' }}
             >
               <div
@@ -127,7 +127,7 @@ export const Navbar: React.FC = () => {
 
             <button
               onClick={handleLogout}
-              title="Logout"
+              title="Đăng xuất"
               style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -141,7 +141,7 @@ export const Navbar: React.FC = () => {
               }}
             >
               <LogOut size={16} />
-              <span>Logout</span>
+              <span>Đăng xuất</span>
             </button>
           </>
         ) : (
@@ -155,7 +155,7 @@ export const Navbar: React.FC = () => {
                 textDecoration: 'none',
               }}
             >
-              Login
+              Đăng nhập
             </Link>
             <Link
               to="/register"
@@ -169,7 +169,7 @@ export const Navbar: React.FC = () => {
                 textDecoration: 'none',
               }}
             >
-              Sign Up
+              Đăng ký
             </Link>
           </div>
         )}

@@ -74,13 +74,13 @@ export const Pagination: React.FC<PaginationProps> = ({
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
         <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-          Showing <strong style={{ color: 'var(--text-main)' }}>{startItem}–{endItem}</strong> of{' '}
+          Hiển thị <strong style={{ color: 'var(--text-main)' }}>{startItem}–{endItem}</strong> /{' '}
           <strong style={{ color: 'var(--text-main)' }}>{totalItems}</strong>
         </span>
 
         {onPageSizeChange && (
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ fontSize: '12px', color: 'var(--text-dim)' }}>Per page:</span>
+            <span style={{ fontSize: '12px', color: 'var(--text-dim)' }}>Số dòng/trang:</span>
             <select
               value={pageSize}
               onChange={(e) => {

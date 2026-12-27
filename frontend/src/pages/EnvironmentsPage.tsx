@@ -68,7 +68,7 @@ export const EnvironmentsPage: React.FC = () => {
         null;
       setSelectedEnv(target);
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to load environments', 'error');
+      showToast(err.response?.data?.message || 'Không tải được danh sách môi trường', 'error');
     } finally {
       setLoading(false);
     }
@@ -80,7 +80,7 @@ export const EnvironmentsPage: React.FC = () => {
       const list = await environmentApi.getVariables(envId, reveal);
       setVariables(list);
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to load variables', 'error');
+      showToast(err.response?.data?.message || 'Không tải được danh sách biến', 'error');
     } finally {
       setVarsLoading(false);
     }
@@ -141,7 +141,7 @@ export const EnvironmentsPage: React.FC = () => {
           isDefault,
           isActive: true,
         });
-        showToast('Environment updated', 'success');
+        showToast('Đã cập nhật môi trường', 'success');
       } else {
         saved = await environmentApi.createEnvironment(projectId, {
           name: envName,
@@ -149,12 +149,12 @@ export const EnvironmentsPage: React.FC = () => {
           isDefault,
           isActive: true,
         });
-        showToast('Environment created', 'success');
+        showToast('Đã tạo môi trường mới', 'success');
       }
       setIsEnvModalOpen(false);
       await loadEnvironments(saved.id);
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to save environment', 'error');
+      showToast(err.response?.data?.message || 'Không lưu được môi trường', 'error');
     } finally {
       setSavingEnv(false);
     }
@@ -168,21 +168,21 @@ export const EnvironmentsPage: React.FC = () => {
         isDefault: true,
         isActive: env.isActive,
       });
-      showToast(`"${env.name}" set as default environment`, 'success');
+      showToast(`Đã đặt "${env.name}" làm môi trường mặc định`, 'success');
       await loadEnvironments(env.id);
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to set default', 'error');
+      showToast(err.response?.data?.message || 'Không đặt được mặc định', 'error');
     }
   };
 
   const handleDeleteEnv = async (env: Environment) => {
-    if (!window.confirm(`Delete environment "${env.name}" and its variables?`)) return;
+    if (!window.confirm(`Bạn có chắc muốn xóa môi trường "${env.name}" và các biến bên trong?`)) return;
     try {
       await environmentApi.deleteEnvironment(env.id);
-      showToast('Environment deleted', 'success');
+      showToast('Đã xóa môi trường', 'success');
       await loadEnvironments();
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to delete environment', 'error');
+      showToast(err.response?.data?.message || 'Không xóa được môi trường', 'error');
     }
   };
 
@@ -213,46 +213,46 @@ export const EnvironmentsPage: React.FC = () => {
           value: varValue,
           isSecret: varSecret,
         });
-        showToast('Variable updated', 'success');
+        showToast('Đã cập nhật biến', 'success');
       } else {
         await environmentApi.createVariable(selectedEnv.id, {
           key: varKey,
           value: varValue,
           isSecret: varSecret,
         });
-        showToast('Variable added', 'success');
+        showToast('Đã thêm biến mới', 'success');
       }
       setIsVarModalOpen(false);
       await loadVariables(selectedEnv.id, revealSecrets);
       await loadEnvironments(selectedEnv.id);
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to save variable', 'error');
+      showToast(err.response?.data?.message || 'Không lưu được biến', 'error');
     } finally {
       setSavingVar(false);
     }
   };
 
   const handleDeleteVar = async (v: EnvironmentVariable) => {
-    if (!selectedEnv || !window.confirm(`Delete variable "${v.key}"?`)) return;
+    if (!selectedEnv || !window.confirm(`Xóa biến "${v.key}"?`)) return;
     try {
       await environmentApi.deleteVariable(v.id);
-      showToast('Variable deleted', 'success');
+      showToast('Đã xóa biến', 'success');
       await loadVariables(selectedEnv.id, revealSecrets);
       await loadEnvironments(selectedEnv.id);
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to delete variable', 'error');
+      showToast(err.response?.data?.message || 'Không xóa được biến', 'error');
     }
   };
 
-  if (loading) return <LoadingSpinner message="Loading environments..." />;
+  if (loading) return <LoadingSpinner message="Đang tải danh sách môi trường..." />;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
         <div>
-          <h1 style={{ fontSize: '24px', fontWeight: 700 }}>Environments & Variables</h1>
+          <h1 style={{ fontSize: '24px', fontWeight: 700 }}>Môi trường & Biến (Environments)</h1>
           <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginTop: '4px' }}>
-            Configure target base URLs (Development, Staging, Prod) and runtime variables / secrets.
+            Cấu hình địa chỉ Base URL (Development, Staging, Prod) và các biến dùng chung / biến bí mật (Secret).
           </p>
         </div>
 
@@ -271,16 +271,16 @@ export const EnvironmentsPage: React.FC = () => {
           }}
         >
           <Plus size={18} />
-          <span>New Environment</span>
+          <span>Tạo môi trường</span>
         </button>
       </div>
 
       {environments.length === 0 ? (
         <EmptyState
           icon={Server}
-          title="No environments configured"
-          description="Add a Development or Staging environment with a base URL to run tests against."
-          actionText="+ New Environment"
+          title="Chưa cấu hình môi trường nào"
+          description="Hãy tạo môi trường Development hoặc Staging kèm Base URL để bắt đầu chạy kiểm thử."
+          actionText="+ Tạo môi trường"
           onAction={openCreateEnv}
         />
       ) : (
@@ -308,7 +308,7 @@ export const EnvironmentsPage: React.FC = () => {
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <Server size={16} color="var(--primary)" />
                       <span style={{ fontWeight: 600, fontSize: '15px' }}>{env.name}</span>
-                      {env.isDefault && <Badge variant="success">Default</Badge>}
+                      {env.isDefault && <Badge variant="success">Mặc định</Badge>}
                     </div>
                   </div>
 
@@ -318,28 +318,28 @@ export const EnvironmentsPage: React.FC = () => {
 
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '8px', borderTop: '1px solid var(--border-subtle)' }}>
                     <span style={{ fontSize: '12px', color: 'var(--text-dim)' }}>
-                      {env.totalVariables} {env.totalVariables === 1 ? 'variable' : 'variables'}
+                      {env.totalVariables} biến
                     </span>
                     <div style={{ display: 'flex', gap: '6px' }} onClick={(e) => e.stopPropagation()}>
                       {!env.isDefault && (
                         <button
                           onClick={() => handleSetDefault(env)}
-                          title="Set as Default"
+                          title="Đặt làm mặc định"
                           style={{ padding: '4px 8px', backgroundColor: 'rgba(245, 158, 11, 0.1)', color: '#fbbf24', borderRadius: '6px', fontSize: '11px', display: 'flex', alignItems: 'center', gap: '4px' }}
                         >
-                          <Star size={12} /> Default
+                          <Star size={12} /> Mặc định
                         </button>
                       )}
                       <button
                         onClick={() => openEditEnv(env)}
-                        title="Edit"
+                        title="Sửa"
                         style={{ padding: '5px', backgroundColor: 'rgba(255,255,255,0.05)', color: 'var(--text-muted)', borderRadius: '6px' }}
                       >
                         <Edit3 size={14} />
                       </button>
                       <button
                         onClick={() => handleDeleteEnv(env)}
-                        title="Delete"
+                        title="Xóa"
                         style={{ padding: '5px', backgroundColor: 'rgba(239,68,68,0.1)', color: '#f87171', borderRadius: '6px' }}
                       >
                         <Trash2 size={14} />
@@ -376,10 +376,10 @@ export const EnvironmentsPage: React.FC = () => {
                 <KeyRound size={18} color="var(--primary)" />
                 <div>
                   <h3 style={{ fontSize: '16px', fontWeight: 600 }}>
-                    Variables — {selectedEnv?.name}
+                    Danh sách biến — {selectedEnv?.name}
                   </h3>
                   <span style={{ fontSize: '12px', color: 'var(--text-dim)' }}>
-                    Use <code>{'{{variable_key}}'}</code> inside URL, headers, or body templates
+                    Dùng cú pháp <code>{'{{ten_bien}}'}</code> trong URL, Header hoặc Body
                   </span>
                 </div>
               </div>
@@ -399,7 +399,7 @@ export const EnvironmentsPage: React.FC = () => {
                   }}
                 >
                   {revealSecrets ? <EyeOff size={15} /> : <Eye size={15} />}
-                  <span>{revealSecrets ? 'Hide Secrets' : 'Reveal Secrets'}</span>
+                  <span>{revealSecrets ? 'Ẩn giá trị bí mật' : 'Hiện giá trị bí mật'}</span>
                 </button>
 
                 <button
@@ -417,20 +417,20 @@ export const EnvironmentsPage: React.FC = () => {
                   }}
                 >
                   <Plus size={15} />
-                  <span>Add Variable</span>
+                  <span>Thêm biến</span>
                 </button>
               </div>
             </div>
 
             {varsLoading ? (
-              <LoadingSpinner message="Loading variables..." />
+              <LoadingSpinner message="Đang tải danh sách biến..." />
             ) : variables.length === 0 ? (
               <div style={{ padding: '24px' }}>
                 <EmptyState
                   icon={KeyRound}
-                  title="No variables yet"
-                  description="Add auth tokens, API keys, or reusable parameters for this environment."
-                  actionText="+ Add Variable"
+                  title="Chưa có biến nào"
+                  description="Thêm token xác thực (auth_token), API key hoặc tham số dùng chung cho môi trường này."
+                  actionText="+ Thêm biến"
                   onAction={openCreateVar}
                 />
               </div>
@@ -464,10 +464,10 @@ export const EnvironmentsPage: React.FC = () => {
                     <table>
                       <thead>
                         <tr>
-                          <th>Key</th>
-                          <th>Value</th>
-                          <th>Type</th>
-                          <th style={{ textAlign: 'right' }}>Actions</th>
+                          <th>Tên biến (Key)</th>
+                          <th>Giá trị (Value)</th>
+                          <th>Loại</th>
+                          <th style={{ textAlign: 'right' }}>Thao tác</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -505,10 +505,10 @@ export const EnvironmentsPage: React.FC = () => {
                             <td>
                               {v.isSecret ? (
                                 <Badge variant="warning">
-                                  <Lock size={11} /> Secret
+                                  <Lock size={11} /> Bí mật (Secret)
                                 </Badge>
                               ) : (
-                                <Badge variant="neutral">Plain</Badge>
+                                <Badge variant="neutral">Thường</Badge>
                               )}
                             </td>
                             <td style={{ textAlign: 'right' }}>
@@ -553,12 +553,12 @@ export const EnvironmentsPage: React.FC = () => {
       <Modal
         isOpen={isEnvModalOpen}
         onClose={() => setIsEnvModalOpen(false)}
-        title={editingEnv ? 'Edit Environment' : 'Create Environment'}
+        title={editingEnv ? 'Chỉnh sửa môi trường' : 'Tạo môi trường mới'}
       >
         <form onSubmit={handleSaveEnv} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div>
             <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>
-              Environment Name *
+              Tên môi trường *
             </label>
             <input
               type="text"
@@ -599,7 +599,7 @@ export const EnvironmentsPage: React.FC = () => {
               onChange={(e) => setIsDefault(e.target.checked)}
               style={{ width: 'auto' }}
             />
-            <span>Set as default environment for this project</span>
+            <span>Đặt làm môi trường mặc định cho dự án này</span>
           </label>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '8px' }}>
@@ -608,14 +608,14 @@ export const EnvironmentsPage: React.FC = () => {
               onClick={() => setIsEnvModalOpen(false)}
               style={{ padding: '8px 16px', backgroundColor: 'transparent', color: 'var(--text-muted)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius)' }}
             >
-              Cancel
+              Hủy
             </button>
             <button
               type="submit"
               disabled={savingEnv}
               style={{ padding: '8px 18px', backgroundColor: 'var(--primary)', color: '#fff', borderRadius: 'var(--radius)', fontWeight: 600 }}
             >
-              {savingEnv ? 'Saving...' : 'Save Environment'}
+              {savingEnv ? 'Đang lưu...' : 'Lưu môi trường'}
             </button>
           </div>
         </form>
@@ -625,31 +625,31 @@ export const EnvironmentsPage: React.FC = () => {
       <Modal
         isOpen={isVarModalOpen}
         onClose={() => setIsVarModalOpen(false)}
-        title={editingVar ? 'Edit Variable' : 'Add Environment Variable'}
+        title={editingVar ? 'Chỉnh sửa biến' : 'Thêm biến môi trường'}
       >
         <form onSubmit={handleSaveVar} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div>
             <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>
-              Key *
+              Tên biến (Key) *
             </label>
             <input
               type="text"
               value={varKey}
               onChange={(e) => setVarKey(e.target.value)}
-              placeholder="e.g., auth_token"
+              placeholder="vd: auth_token"
               required
             />
           </div>
 
           <div>
             <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>
-              Value *
+              Giá trị (Value) *
             </label>
             <input
               type={varSecret ? 'password' : 'text'}
               value={varValue}
               onChange={(e) => setVarValue(e.target.value)}
-              placeholder={editingVar?.isSecret ? 'Enter new value or keep ********' : 'Variable value'}
+              placeholder={editingVar?.isSecret ? 'Nhập giá trị mới hoặc giữ nguyên ********' : 'Nhập giá trị của biến'}
               required
             />
           </div>
@@ -661,7 +661,7 @@ export const EnvironmentsPage: React.FC = () => {
               onChange={(e) => setVarSecret(e.target.checked)}
               style={{ width: 'auto' }}
             />
-            <span>Mark as Secret (mask value in UI responses)</span>
+            <span>Đánh dấu là Bí mật (Secret — tự động che ẩn giá trị trên giao diện &amp; lịch sử chạy)</span>
           </label>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '8px' }}>
@@ -670,14 +670,14 @@ export const EnvironmentsPage: React.FC = () => {
               onClick={() => setIsVarModalOpen(false)}
               style={{ padding: '8px 16px', backgroundColor: 'transparent', color: 'var(--text-muted)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius)' }}
             >
-              Cancel
+              Hủy
             </button>
             <button
               type="submit"
               disabled={savingVar}
               style={{ padding: '8px 18px', backgroundColor: 'var(--primary)', color: '#fff', borderRadius: 'var(--radius)', fontWeight: 600 }}
             >
-              {savingVar ? 'Saving...' : 'Save Variable'}
+              {savingVar ? 'Đang lưu...' : 'Lưu biến'}
             </button>
           </div>
         </form>

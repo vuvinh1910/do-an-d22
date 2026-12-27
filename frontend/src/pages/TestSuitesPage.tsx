@@ -109,7 +109,7 @@ export const TestSuitesPage: React.FC = () => {
       const target = suiteList.find((s) => s.id === (selectId || selectedSuite?.id)) || suiteList[0] || null;
       setSelectedSuite(target);
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to load test suites', 'error');
+      showToast(err.response?.data?.message || 'Không tải được danh sách Test Suite', 'error');
     } finally {
       setLoading(false);
     }
@@ -121,7 +121,7 @@ export const TestSuitesPage: React.FC = () => {
       const list = await suiteApi.getTestCasesInSuite(suiteId);
       setSuiteCases(list);
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to load test cases in suite', 'error');
+      showToast(err.response?.data?.message || 'Không tải được Test Case trong Suite', 'error');
     } finally {
       setCasesLoading(false);
     }
@@ -230,28 +230,28 @@ export const TestSuitesPage: React.FC = () => {
       let saved: TestSuite;
       if (editingSuite) {
         saved = await suiteApi.updateSuite(editingSuite.id, { name, description });
-        showToast('Test suite updated', 'success');
+        showToast('Đã cập nhật Test Suite', 'success');
       } else {
         saved = await suiteApi.createSuite(projectId, { name, description });
-        showToast('Test suite created', 'success');
+        showToast('Đã tạo Test Suite mới', 'success');
       }
       setIsSuiteModalOpen(false);
       await loadSuites(saved.id);
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to save test suite', 'error');
+      showToast(err.response?.data?.message || 'Không lưu được Test Suite', 'error');
     } finally {
       setSaving(false);
     }
   };
 
   const handleDeleteSuite = async (s: TestSuite) => {
-    if (!window.confirm(`Delete test suite "${s.name}"?`)) return;
+    if (!window.confirm(`Xóa bộ kiểm thử "${s.name}"?`)) return;
     try {
       await suiteApi.deleteSuite(s.id);
-      showToast('Test suite deleted', 'success');
+      showToast('Đã xóa Test Suite', 'success');
       await loadSuites();
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to delete suite', 'error');
+      showToast(err.response?.data?.message || 'Không xóa được Suite', 'error');
     }
   };
 
@@ -455,15 +455,15 @@ export const TestSuitesPage: React.FC = () => {
     return ex.some((e) => e.variableName === highlightedVar) || cons.some((c) => c.variableName === highlightedVar);
   };
 
-  if (loading) return <LoadingSpinner message="Loading test suites..." />;
+  if (loading) return <LoadingSpinner message="Đang tải danh sách bộ kiểm thử..." />;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
         <div>
-          <h1 style={{ fontSize: '24px', fontWeight: 700 }}>Test Suites & API Chaining</h1>
+          <h1 style={{ fontSize: '24px', fontWeight: 700 }}>Bộ kiểm thử (Test Suites) & Nối chuỗi API</h1>
           <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginTop: '4px' }}>
-            Tổ chức kịch bản kiểm thử, tạo/thêm nhiều test case trực tiếp và theo dõi luồng truyền biến giữa các API.
+            Tổ chức kịch bản kiểm thử, tạo/thêm nhiều Test Case trực tiếp và theo dõi luồng truyền biến giữa các API.
           </p>
         </div>
 
@@ -482,16 +482,16 @@ export const TestSuitesPage: React.FC = () => {
           }}
         >
           <Plus size={18} />
-          <span>Create Suite</span>
+          <span>Tạo Suite mới</span>
         </button>
       </div>
 
       {suites.length === 0 ? (
         <EmptyState
           icon={FolderKanban}
-          title="No test suites yet"
-          description="Create a test suite to organize test cases and execute them against an environment."
-          actionText="+ Create Suite"
+          title="Chưa có bộ kiểm thử (Test Suite) nào"
+          description="Tạo một Test Suite để gom các Test Case theo kịch bản và chạy kiểm thử trên môi trường đích."
+          actionText="+ Tạo Suite mới"
           onAction={openCreateSuite}
         />
       ) : (
@@ -555,20 +555,20 @@ export const TestSuitesPage: React.FC = () => {
                         fontWeight: 600,
                       }}
                     >
-                      <PlayCircle size={14} /> Run
+                      <PlayCircle size={14} /> Chạy
                     </button>
 
                     <div style={{ display: 'flex', gap: '6px' }}>
                       <button
                         onClick={() => openEditSuite(suite)}
-                        title="Edit Suite"
+                        title="Sửa Suite"
                         style={{ padding: '5px', backgroundColor: 'rgba(255,255,255,0.05)', color: 'var(--text-muted)', borderRadius: '6px' }}
                       >
                         <Edit3 size={14} />
                       </button>
                       <button
                         onClick={() => handleDeleteSuite(suite)}
-                        title="Delete Suite"
+                        title="Xóa Suite"
                         style={{ padding: '5px', backgroundColor: 'rgba(239,68,68,0.1)', color: '#f87171', borderRadius: '6px' }}
                       >
                         <Trash2 size={14} />
@@ -843,7 +843,7 @@ export const TestSuitesPage: React.FC = () => {
                     {selectedSuite?.name} — Test Cases ({suiteCases.length})
                   </h3>
                   <span style={{ fontSize: '12px', color: 'var(--text-dim)' }}>
-                    Chạy tuần tự từ #1 → #{suiteCases.length}. Bấm View / Edit trực tiếp trên từng bước.
+                    Chạy tuần tự từ #1 → #{suiteCases.length}. Bấm Xem / Sửa trực tiếp trên từng bước.
                   </span>
                 </div>
 
@@ -863,7 +863,7 @@ export const TestSuitesPage: React.FC = () => {
                         fontWeight: 600,
                       }}
                     >
-                      <GitBranch size={15} /> Chain Steps
+                      <GitBranch size={15} /> Nối chuỗi (Chain)
                     </button>
                   )}
                   <button
@@ -880,7 +880,7 @@ export const TestSuitesPage: React.FC = () => {
                       fontWeight: 600,
                     }}
                   >
-                    <Plus size={15} /> Create New Case
+                    <Plus size={15} /> Tạo Case mới
                   </button>
                   <button
                     onClick={openAddCaseModal}
@@ -896,7 +896,7 @@ export const TestSuitesPage: React.FC = () => {
                       fontWeight: 600,
                     }}
                   >
-                    <Link2 size={15} /> Add Existing
+                    <Link2 size={15} /> Chọn từ kho
                   </button>
                   {selectedSuite && (
                     <button
@@ -913,7 +913,7 @@ export const TestSuitesPage: React.FC = () => {
                         fontWeight: 600,
                       }}
                     >
-                      <PlayCircle size={15} /> RUN TEST
+                      <PlayCircle size={15} /> CHẠY TEST
                     </button>
                   )}
                 </div>
@@ -937,7 +937,7 @@ export const TestSuitesPage: React.FC = () => {
                     onChange={(e) => setCaseTypeFilter(e.target.value)}
                     style={{ width: '175px', fontSize: '13px', paddingTop: '6px', paddingBottom: '6px' }}
                   >
-                    <option value="ALL">All Types ({suiteCases.length})</option>
+                    <option value="ALL">Tất cả loại ({suiteCases.length})</option>
                     <option value="VALID">VALID</option>
                     <option value="BOUNDARY">BOUNDARY</option>
                     <option value="NEGATIVE">NEGATIVE</option>
@@ -949,14 +949,14 @@ export const TestSuitesPage: React.FC = () => {
               )}
 
               {casesLoading ? (
-                <LoadingSpinner message="Loading suite test cases..." />
+                <LoadingSpinner message="Đang tải các Test Case trong Suite..." />
               ) : suiteCases.length === 0 ? (
                 <div style={{ padding: '24px' }}>
                   <EmptyState
                     icon={Link2}
                     title="Suite đang trống"
                     description="Bạn có thể tạo mới Test Case trực tiếp vào Suite hoặc chọn hàng loạt từ danh sách Test Case của dự án."
-                    actionText="+ Create New Case"
+                    actionText="+ Tạo Case mới"
                     onAction={() => setIsCreateInlineOpen(true)}
                   />
                 </div>
@@ -971,10 +971,10 @@ export const TestSuitesPage: React.FC = () => {
                       <thead>
                         <tr>
                           <th style={{ width: '48px' }}>#</th>
-                          <th>Name & Chaining Flow</th>
-                          <th>Type</th>
+                          <th>Tên Test Case & Luồng biến</th>
+                          <th>Loại</th>
                           <th>Request</th>
-                          <th style={{ textAlign: 'right' }}>Actions</th>
+                          <th style={{ textAlign: 'right' }}>Thao tác</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1060,14 +1060,14 @@ export const TestSuitesPage: React.FC = () => {
                                     title="Xem chi tiết Request & Assertions"
                                     style={{ padding: '5px 8px', backgroundColor: 'rgba(255,255,255,0.06)', color: 'var(--text-muted)', borderRadius: '6px', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                                   >
-                                    <Eye size={13} /> View
+                                    <Eye size={13} /> Xem
                                   </button>
                                   <button
                                     onClick={() => setEditingCase(tc)}
                                     title="Sửa trực tiếp Test Case"
                                     style={{ padding: '5px 8px', backgroundColor: 'rgba(59,130,246,0.14)', color: '#93c5fd', borderRadius: '6px', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                                   >
-                                    <Edit3 size={13} /> Edit
+                                    <Edit3 size={13} /> Sửa
                                   </button>
                                   <button
                                     onClick={() => handleRemoveCase(tc.id)}
@@ -1111,30 +1111,30 @@ export const TestSuitesPage: React.FC = () => {
       <Modal
         isOpen={isSuiteModalOpen}
         onClose={() => setIsSuiteModalOpen(false)}
-        title={editingSuite ? 'Edit Test Suite' : 'Create Test Suite'}
+        title={editingSuite ? 'Chỉnh sửa Test Suite' : 'Tạo Test Suite mới'}
       >
         <form onSubmit={handleSaveSuite} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div>
             <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>
-              Suite Name *
+              Tên Test Suite *
             </label>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g., Smoke Test / Regression"
+              placeholder="vd: Kiểm thử luồng đăng ký & đặt hàng"
               required
             />
           </div>
           <div>
             <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>
-              Description
+              Mô tả
             </label>
             <textarea
               rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Suite purpose..."
+              placeholder="Mục đích của bộ kiểm thử..."
             />
           </div>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '8px' }}>
@@ -1143,14 +1143,14 @@ export const TestSuitesPage: React.FC = () => {
               onClick={() => setIsSuiteModalOpen(false)}
               style={{ padding: '8px 16px', backgroundColor: 'transparent', color: 'var(--text-muted)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius)' }}
             >
-              Cancel
+              Hủy
             </button>
             <button
               type="submit"
               disabled={saving}
               style={{ padding: '8px 18px', backgroundColor: 'var(--primary)', color: '#fff', borderRadius: 'var(--radius)', fontWeight: 600 }}
             >
-              {saving ? 'Saving...' : 'Save Suite'}
+              {saving ? 'Đang lưu...' : 'Lưu Suite'}
             </button>
           </div>
         </form>
@@ -1160,7 +1160,7 @@ export const TestSuitesPage: React.FC = () => {
       <Modal
         isOpen={isAddCaseModalOpen}
         onClose={() => setIsAddCaseModalOpen(false)}
-        title={`Add Test Cases to "${selectedSuite?.name || ''}"`}
+        title={`Thêm Test Case vào "${selectedSuite?.name || ''}"`}
         maxWidth="820px"
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -1203,7 +1203,7 @@ export const TestSuitesPage: React.FC = () => {
               />
             </div>
             <select value={pickerType} onChange={(e) => setPickerType(e.target.value)} style={{ width: '165px' }}>
-              <option value="ALL">All Types</option>
+              <option value="ALL">Tất cả loại</option>
               <option value="VALID">VALID</option>
               <option value="BOUNDARY">BOUNDARY</option>
               <option value="NEGATIVE">NEGATIVE</option>
@@ -1212,7 +1212,7 @@ export const TestSuitesPage: React.FC = () => {
               <option value="AUTH">AUTH</option>
             </select>
             <select value={pickerMethod} onChange={(e) => setPickerMethod(e.target.value)} style={{ width: '125px' }}>
-              <option value="ALL">All Methods</option>
+              <option value="ALL">Tất cả Method</option>
               <option value="GET">GET</option>
               <option value="POST">POST</option>
               <option value="PUT">PUT</option>
@@ -1316,7 +1316,7 @@ export const TestSuitesPage: React.FC = () => {
               onClick={() => setIsAddCaseModalOpen(false)}
               style={{ padding: '8px 16px', backgroundColor: 'transparent', color: 'var(--text-muted)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius)' }}
             >
-              Cancel
+              Hủy
             </button>
             <button
               type="button"
@@ -1331,7 +1331,7 @@ export const TestSuitesPage: React.FC = () => {
                 opacity: selectedIdsToAdd.length === 0 || addingCases ? 0.5 : 1,
               }}
             >
-              {addingCases ? 'Adding...' : `Add ${selectedIdsToAdd.length || ''} Selected to Suite`}
+              {addingCases ? 'Đang thêm...' : `Thêm ${selectedIdsToAdd.length || ''} mục đã chọn vào Suite`}
             </button>
           </div>
         </div>
@@ -1341,7 +1341,7 @@ export const TestSuitesPage: React.FC = () => {
       <Modal
         isOpen={isChainModalOpen}
         onClose={() => setIsChainModalOpen(false)}
-        title="Configure API Chaining (Trích biến & Truyền sang bước sau)"
+        title="Cấu hình nối chuỗi API (Trích biến & Truyền sang bước sau)"
         maxWidth="680px"
       >
         <form onSubmit={handleConfigureChain} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -1526,14 +1526,14 @@ export const TestSuitesPage: React.FC = () => {
               onClick={() => setIsChainModalOpen(false)}
               style={{ padding: '8px 16px', backgroundColor: 'transparent', color: 'var(--text-muted)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius)' }}
             >
-              Cancel
+              Hủy
             </button>
             <button
               type="submit"
               disabled={chaining}
               style={{ padding: '8px 18px', backgroundColor: 'var(--primary)', color: '#fff', borderRadius: 'var(--radius)', fontWeight: 600 }}
             >
-              {chaining ? 'Saving Chain...' : 'Save Chain'}
+              {chaining ? 'Đang lưu nối chuỗi...' : 'Lưu nối chuỗi'}
             </button>
           </div>
         </form>
@@ -1564,7 +1564,7 @@ export const TestSuitesPage: React.FC = () => {
                 }}
                 style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '6px 12px', backgroundColor: 'var(--primary)', color: '#fff', borderRadius: '6px', fontSize: '12px', fontWeight: 600 }}
               >
-                <Edit3 size={13} /> Edit Test Case
+                <Edit3 size={13} /> Sửa Test Case
               </button>
             </div>
             <div>
@@ -1589,8 +1589,8 @@ export const TestSuitesPage: React.FC = () => {
       <TestCaseEditorModal
         isOpen={isCreateInlineOpen}
         onClose={() => setIsCreateInlineOpen(false)}
-        title={`Create New Test Case → Add to "${selectedSuite?.name || ''}"`}
-        submitLabel="Create & Add to Suite"
+        title={`Tạo Test Case mới → Thêm vào "${selectedSuite?.name || ''}"`}
+        submitLabel="Tạo & Thêm vào Suite"
         onSubmit={handleCreateInlineCase}
       />
 

@@ -57,7 +57,7 @@ export const AiSuggestionsPage: React.FC = () => {
         setApproveSuiteId(suiteList[0].id);
       }
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to load AI suggestions', 'error');
+      showToast(err.response?.data?.message || 'Không tải được danh sách đề xuất AI', 'error');
     } finally {
       setLoading(false);
     }
@@ -70,7 +70,7 @@ export const AiSuggestionsPage: React.FC = () => {
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedOpId) {
-      showToast('Import an OpenAPI spec first to select an API operation', 'error');
+      showToast('Hãy nạp đặc tả OpenAPI trước để chọn endpoint', 'error');
       return;
     }
     setGenerating(true);
@@ -79,11 +79,11 @@ export const AiSuggestionsPage: React.FC = () => {
         promptContext: promptContext.trim() || undefined,
         maxSuggestions: 4,
       });
-      showToast(`AI proposed ${created.length} new test cases for review!`, 'success');
+      showToast(`AI đã đề xuất ${created.length} Test Case mới chờ bạn duyệt!`, 'success');
       setPromptContext('');
       await loadData();
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to generate AI suggestions', 'error');
+      showToast(err.response?.data?.message || 'Không thể sinh đề xuất AI', 'error');
     } finally {
       setGenerating(false);
     }
@@ -93,10 +93,10 @@ export const AiSuggestionsPage: React.FC = () => {
     setProcessingId(item.id);
     try {
       await aiApi.approveSuggestion(item.id, approveSuiteId || undefined);
-      showToast('Approved! Test case added to project' + (approveSuiteId ? ' & selected suite.' : '.'), 'success');
+      showToast('Đã duyệt! Test Case đã được thêm vào dự án' + (approveSuiteId ? ' và Suite đã chọn.' : '.'), 'success');
       await loadData();
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to approve suggestion', 'error');
+      showToast(err.response?.data?.message || 'Không duyệt được đề xuất', 'error');
     } finally {
       setProcessingId(null);
     }
@@ -106,10 +106,10 @@ export const AiSuggestionsPage: React.FC = () => {
     setProcessingId(item.id);
     try {
       await aiApi.rejectSuggestion(item.id);
-      showToast('Suggestion rejected', 'info');
+      showToast('Đã từ chối đề xuất', 'info');
       await loadData();
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to reject suggestion', 'error');
+      showToast(err.response?.data?.message || 'Không từ chối được đề xuất', 'error');
     } finally {
       setProcessingId(null);
     }
@@ -187,7 +187,7 @@ export const AiSuggestionsPage: React.FC = () => {
     }
   };
 
-  if (loading) return <LoadingSpinner message="Loading AI Assistant & suggestions..." />;
+  if (loading) return <LoadingSpinner message="Đang tải Trợ lý AI & danh sách đề xuất..." />;
 
   const pendingCount = suggestions.filter((s) => s.status === 'PENDING').length;
   const rejectedCount = suggestions.filter((s) => s.status === 'REJECTED').length;
@@ -197,11 +197,11 @@ export const AiSuggestionsPage: React.FC = () => {
       <div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <Bot size={24} color="var(--primary)" />
-          <h1 style={{ fontSize: '24px', fontWeight: 700 }}>AI Test Case Assistant</h1>
-          {pendingCount > 0 && <Badge variant="warning">{pendingCount} Pending Review</Badge>}
+          <h1 style={{ fontSize: '24px', fontWeight: 700 }}>Trợ lý AI gợi ý Test Case</h1>
+          {pendingCount > 0 && <Badge variant="warning">{pendingCount} chờ duyệt</Badge>}
         </div>
         <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginTop: '4px' }}>
-          Generate intelligent edge-case, security, and SLA test case proposals from OpenAPI operations. Only human-approved suggestions are added to Test Cases.
+          Sinh các ca kiểm thử chuyên sâu (giá trị biên, bảo mật, độ trễ SLA) từ OpenAPI. Chỉ các đề xuất được bạn bấm Duyệt mới lưu thành Test Case chính thức.
         </p>
       </div>
 
@@ -211,7 +211,7 @@ export const AiSuggestionsPage: React.FC = () => {
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'flex-end' }}>
             <div style={{ flex: '1 1 280px', minWidth: 0 }}>
               <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>
-                Target OpenAPI Operation *
+                Chọn Endpoint cần gợi ý *
               </label>
               <select
                 value={selectedOpId}
@@ -219,7 +219,7 @@ export const AiSuggestionsPage: React.FC = () => {
                 disabled={operations.length === 0 || generating}
                 required
               >
-                {operations.length === 0 && <option value="">No operations — import an OpenAPI spec first</option>}
+                {operations.length === 0 && <option value="">Chưa có endpoint — hãy nạp OpenAPI Spec trước</option>}
                 {operations.map((op) => (
                   <option key={op.id} value={op.id}>
                     {op.method} {op.path} {op.summary ? `— ${op.summary}` : ''}
@@ -230,13 +230,13 @@ export const AiSuggestionsPage: React.FC = () => {
 
             <div style={{ flex: '1 1 260px', minWidth: 0 }}>
               <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>
-                Additional Testing Focus (Optional Prompt Context)
+                Yêu cầu kiểm thử bổ sung (Tùy chọn)
               </label>
               <input
                 type="text"
                 value={promptContext}
                 onChange={(e) => setPromptContext(e.target.value)}
-                placeholder="e.g., Focus on negative prices, SQL injection, and auth bypass"
+                placeholder="vd: Kiểm tra giá âm, chèn SQL Injection, hoặc bỏ qua xác thực"
                 disabled={generating}
               />
             </div>
@@ -260,7 +260,7 @@ export const AiSuggestionsPage: React.FC = () => {
               }}
             >
               <Sparkles size={16} />
-              <span>{generating ? 'Analyzing...' : 'Generate AI Suggestions'}</span>
+              <span>{generating ? 'Đang phân tích...' : 'Tạo gợi ý bằng AI'}</span>
             </button>
           </div>
         </form>
@@ -299,14 +299,14 @@ export const AiSuggestionsPage: React.FC = () => {
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <span style={{ fontSize: '12px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-            On Approve, add to Suite:
+            Khi duyệt, thêm vào Suite:
           </span>
           <select
             value={approveSuiteId}
             onChange={(e) => setApproveSuiteId(e.target.value)}
             style={{ width: '220px' }}
           >
-            <option value="">Project Test Cases Only (No Suite)</option>
+            <option value="">Chỉ lưu vào kho Test Cases</option>
             {suites.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name} ({s.testCaseCount} cases)
@@ -330,7 +330,7 @@ export const AiSuggestionsPage: React.FC = () => {
                 fontWeight: 600,
               }}
             >
-              <CheckCheck size={14} /> {bulkApproving ? 'Approving...' : `Approve All (${pendingItems.length})`}
+              <CheckCheck size={14} /> {bulkApproving ? 'Đang duyệt...' : `Duyệt tất cả (${pendingItems.length})`}
             </button>
           )}
           {rejectedCount > 0 && (
@@ -350,7 +350,7 @@ export const AiSuggestionsPage: React.FC = () => {
                 fontWeight: 600,
               }}
             >
-              <Trash2 size={14} /> Clear Rejected ({rejectedCount})
+              <Trash2 size={14} /> Dọn mục đã từ chối ({rejectedCount})
             </button>
           )}
         </div>
@@ -360,8 +360,8 @@ export const AiSuggestionsPage: React.FC = () => {
       {filtered.length === 0 ? (
         <EmptyState
           icon={Sparkles}
-          title="No AI suggestions yet"
-          description="Choose an imported OpenAPI endpoint above and click 'Generate AI Suggestions' to propose high-value edge cases and security probes."
+          title="Chưa có đề xuất AI nào"
+          description="Chọn một API endpoint phía trên và bấm 'Tạo gợi ý bằng AI' để đề xuất các ca kiểm thử biên và bảo mật."
         />
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -403,7 +403,7 @@ export const AiSuggestionsPage: React.FC = () => {
                     <span>
                       Model: <code>{item.modelName}</code>
                     </span>
-                    <span>Created: {formatDateTime(item.createdAt)}</span>
+                    <span>Tạo lúc: {formatDateTime(item.createdAt)}</span>
                   </div>
                 </div>
 
@@ -421,7 +421,7 @@ export const AiSuggestionsPage: React.FC = () => {
                       fontSize: '12px',
                     }}
                   >
-                    <Eye size={14} /> Inspect JSON
+                    <Eye size={14} /> Xem JSON
                   </button>
 
                   {item.status === 'PENDING' && (
@@ -441,7 +441,7 @@ export const AiSuggestionsPage: React.FC = () => {
                           fontWeight: 600,
                         }}
                       >
-                        <CheckCircle2 size={14} /> Approve
+                        <CheckCircle2 size={14} /> Duyệt
                       </button>
                       <button
                         onClick={() => handleReject(item)}
@@ -458,7 +458,7 @@ export const AiSuggestionsPage: React.FC = () => {
                           fontWeight: 600,
                         }}
                       >
-                        <XCircle size={14} /> Reject
+                        <XCircle size={14} /> Từ chối
                       </button>
                     </>
                   )}
@@ -485,7 +485,7 @@ export const AiSuggestionsPage: React.FC = () => {
 
               {item.rationale && (
                 <p style={{ fontSize: '13px', color: 'var(--text-muted)', lineHeight: 1.5 }}>
-                  <strong>AI Rationale:</strong> {item.rationale}
+                  <strong>Lý do AI đề xuất:</strong> {item.rationale}
                 </p>
               )}
             </div>

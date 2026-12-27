@@ -31,7 +31,7 @@ export const ProjectsPage: React.FC = () => {
       const data = await projectApi.getProjects();
       setProjects(data);
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to load projects', 'error');
+      showToast(err.response?.data?.message || 'Không tải được danh sách dự án', 'error');
     } finally {
       setLoading(false);
     }
@@ -63,15 +63,15 @@ export const ProjectsPage: React.FC = () => {
     try {
       if (editingProject) {
         await projectApi.updateProject(editingProject.id, { name: name.trim(), description });
-        showToast('Project updated successfully', 'success');
+        showToast('Đã cập nhật dự án', 'success');
       } else {
         await projectApi.createProject({ name: name.trim(), description });
-        showToast('Project created successfully', 'success');
+        showToast('Đã tạo dự án mới', 'success');
       }
       setIsModalOpen(false);
       await loadProjects();
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to save project', 'error');
+      showToast(err.response?.data?.message || 'Không lưu được dự án', 'error');
     } finally {
       setSaving(false);
     }
@@ -79,13 +79,13 @@ export const ProjectsPage: React.FC = () => {
 
   const handleDelete = async (p: Project, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!window.confirm(`Delete project "${p.name}" and all related data?`)) return;
+    if (!window.confirm(`Xóa dự án "${p.name}" và toàn bộ dữ liệu liên quan?`)) return;
     try {
       await projectApi.deleteProject(p.id);
-      showToast('Project deleted', 'success');
+      showToast('Đã xóa dự án', 'success');
       setProjects((prev) => prev.filter((item) => item.id !== p.id));
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to delete project', 'error');
+      showToast(err.response?.data?.message || 'Không xóa được dự án', 'error');
     }
   };
 
@@ -101,9 +101,9 @@ export const ProjectsPage: React.FC = () => {
     <div style={{ maxWidth: '1240px', margin: '0 auto', padding: '32px 24px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
         <div>
-          <h1 style={{ fontSize: '26px', fontWeight: 700, color: 'var(--text-main)' }}>Projects</h1>
+          <h1 style={{ fontSize: '26px', fontWeight: 700, color: 'var(--text-main)' }}>Danh sách Dự án (Projects)</h1>
           <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginTop: '4px' }}>
-            Manage your API testing workspaces, environments, test suites, and execution history.
+            Quản lý các không gian kiểm thử API, môi trường chạy, bộ kiểm thử và lịch sử thực thi.
           </p>
         </div>
 
@@ -122,7 +122,7 @@ export const ProjectsPage: React.FC = () => {
           }}
         >
           <Plus size={18} />
-          <span>New Project</span>
+          <span>Tạo dự án mới</span>
         </button>
       </div>
 
@@ -131,7 +131,7 @@ export const ProjectsPage: React.FC = () => {
         <Search size={16} color="var(--text-dim)" style={{ position: 'absolute', left: '12px', top: '11px' }} />
         <input
           type="text"
-          placeholder="Search projects..."
+          placeholder="Tìm kiếm dự án..."
           value={search}
           onChange={(e) => {
             setSearch(e.target.value);
@@ -142,17 +142,17 @@ export const ProjectsPage: React.FC = () => {
       </div>
 
       {loading ? (
-        <LoadingSpinner message="Loading projects..." />
+        <LoadingSpinner message="Đang tải danh sách dự án..." />
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={FolderGit2}
-          title={search ? 'No matching projects' : 'No projects yet'}
+          title={search ? 'Không tìm thấy dự án phù hợp' : 'Chưa có dự án nào'}
           description={
             search
-              ? 'Try another search keyword.'
-              : 'Create your first API testing project to configure environments and run tests.'
+              ? 'Thử nhập từ khóa khác.'
+              : 'Tạo dự án kiểm thử API đầu tiên để cấu hình môi trường và chạy kiểm thử.'
           }
-          actionText={search ? undefined : '+ New Project'}
+          actionText={search ? undefined : '+ Tạo dự án mới'}
           onAction={search ? undefined : openCreateModal}
         />
       ) : (
@@ -202,7 +202,7 @@ export const ProjectsPage: React.FC = () => {
                   <div style={{ display: 'flex', gap: '6px' }}>
                     <button
                       onClick={(e) => openEditModal(project, e)}
-                      title="Edit project"
+                      title="Sửa dự án"
                       style={{
                         padding: '6px',
                         backgroundColor: 'rgba(255,255,255,0.05)',
@@ -214,7 +214,7 @@ export const ProjectsPage: React.FC = () => {
                     </button>
                     <button
                       onClick={(e) => handleDelete(project, e)}
-                      title="Delete project"
+                      title="Xóa dự án"
                       style={{
                         padding: '6px',
                         backgroundColor: 'rgba(239, 68, 68, 0.1)',
@@ -238,7 +238,7 @@ export const ProjectsPage: React.FC = () => {
                     overflow: 'hidden',
                   }}
                 >
-                  {project.description || 'No description provided'}
+                  {project.description || 'Chưa có mô tả'}
                 </p>
               </div>
 
@@ -255,18 +255,18 @@ export const ProjectsPage: React.FC = () => {
               >
                 <div style={{ display: 'flex', gap: '14px' }}>
                   <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <Server size={14} /> {project.totalEnvironments} envs
+                    <Server size={14} /> {project.totalEnvironments} môi trường
                   </span>
                   <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <FolderKanban size={14} /> {project.totalSuites} suites
+                    <FolderKanban size={14} /> {project.totalSuites} suite
                   </span>
                   <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <PlayCircle size={14} /> {project.totalRuns} runs
+                    <PlayCircle size={14} /> {project.totalRuns} lần chạy
                   </span>
                 </div>
 
                 <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: 'var(--primary)', fontWeight: 600 }}>
-                  Open <ArrowRight size={14} />
+                  Mở <ArrowRight size={14} />
                 </span>
               </div>
             </div>
@@ -290,31 +290,31 @@ export const ProjectsPage: React.FC = () => {
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title={editingProject ? 'Edit Project' : 'Create New Project'}
+        title={editingProject ? 'Chỉnh sửa dự án' : 'Tạo dự án mới'}
       >
         <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div>
             <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>
-              Project Name *
+              Tên dự án *
             </label>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g., Book Store API"
+              placeholder="vd: Hệ thống thương mại điện tử API"
               required
             />
           </div>
 
           <div>
             <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>
-              Description
+              Mô tả
             </label>
             <textarea
               rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="REST API automated testing workspace..."
+              placeholder="Không gian kiểm thử REST API tự động..."
             />
           </div>
 
@@ -331,7 +331,7 @@ export const ProjectsPage: React.FC = () => {
                 fontSize: '14px',
               }}
             >
-              Cancel
+              Hủy
             </button>
             <button
               type="submit"
@@ -345,7 +345,7 @@ export const ProjectsPage: React.FC = () => {
                 fontWeight: 600,
               }}
             >
-              {saving ? 'Saving...' : editingProject ? 'Update Project' : 'Create Project'}
+              {saving ? 'Đang lưu...' : editingProject ? 'Cập nhật dự án' : 'Tạo dự án'}
             </button>
           </div>
         </form>

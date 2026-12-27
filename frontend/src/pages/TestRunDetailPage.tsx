@@ -72,7 +72,7 @@ export const TestRunDetailPage: React.FC = () => {
       setResultsData(resultsRes);
     } catch (err: any) {
       if (!silent) {
-        showToast(err.response?.data?.message || 'Failed to load test run details', 'error');
+        showToast(err.response?.data?.message || 'Không tải được chi tiết lần chạy', 'error');
       }
     } finally {
       if (!silent) setLoading(false);
@@ -105,10 +105,10 @@ export const TestRunDetailPage: React.FC = () => {
     if (!runId) return;
     try {
       const newRun = await testrunApi.rerunTestRun(runId);
-      showToast('Re-triggered test run!', 'success');
+      showToast('Đã kích hoạt chạy lại kiểm thử!', 'success');
       navigate(`/projects/${projectId}/runs/${newRun.id}`);
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to rerun', 'error');
+      showToast(err.response?.data?.message || 'Không thể chạy lại', 'error');
     }
   };
 
@@ -116,10 +116,10 @@ export const TestRunDetailPage: React.FC = () => {
     if (!runId) return;
     try {
       await testrunApi.cancelTestRun(runId);
-      showToast('Test run cancelled', 'info');
+      showToast('Đã hủy lần chạy', 'info');
       await fetchDetails(true);
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to cancel', 'error');
+      showToast(err.response?.data?.message || 'Không thể hủy lần chạy', 'error');
     }
   };
 
@@ -143,7 +143,7 @@ export const TestRunDetailPage: React.FC = () => {
       setRunAiAnalysis(analysis);
       showToast('AI đã phân tích xong toàn bộ lần chạy!', 'success');
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to run AI analysis', 'error');
+      showToast(err.response?.data?.message || 'Không chạy được AI phân tích', 'error');
     } finally {
       setAnalyzingRun(false);
     }
@@ -216,7 +216,7 @@ export const TestRunDetailPage: React.FC = () => {
     return filteredResults.slice(start, start + pageSize);
   }, [filteredResults, page, pageSize]);
 
-  if (loading) return <LoadingSpinner message="Loading test run results..." />;
+  if (loading) return <LoadingSpinner message="Đang tải kết quả lần chạy..." />;
   if (!run || !resultsData) return null;
 
   const activeExplanation = selectedResult ? aiExplanationsCache[selectedResult.id] : null;
@@ -230,14 +230,14 @@ export const TestRunDetailPage: React.FC = () => {
             to={`/projects/${projectId}/runs`}
             style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}
           >
-            <ArrowLeft size={14} /> Back to Test Runs
+            <ArrowLeft size={14} /> Quay lại Lịch sử chạy
           </Link>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
             <h1 style={{ fontSize: '24px', fontWeight: 700 }}>{run.suiteName}</h1>
             {renderStatusBadge(run.status)}
           </div>
           <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginTop: '6px' }}>
-            Environment: <strong>{run.environmentName}</strong> • Started: {formatDateTime(run.startedAt || run.createdAt)} • Duration: <strong>{formatDuration(run.durationMs)}</strong>
+            Môi trường: <strong>{run.environmentName}</strong> • Bắt đầu: {formatDateTime(run.startedAt || run.createdAt)} • Thời lượng: <strong>{formatDuration(run.durationMs)}</strong>
           </p>
         </div>
 
@@ -278,7 +278,7 @@ export const TestRunDetailPage: React.FC = () => {
               textDecoration: 'none',
             }}
           >
-            <FileBarChart2 size={15} /> Detailed Report
+            <FileBarChart2 size={15} /> Báo cáo chi tiết
           </Link>
 
           <button
@@ -295,7 +295,7 @@ export const TestRunDetailPage: React.FC = () => {
               fontWeight: 600,
             }}
           >
-            <RotateCcw size={15} /> Rerun
+            <RotateCcw size={15} /> Chạy lại
           </button>
 
           {(run.status === 'QUEUED' || run.status === 'RUNNING') && (
@@ -313,7 +313,7 @@ export const TestRunDetailPage: React.FC = () => {
                 fontWeight: 600,
               }}
             >
-              <StopCircle size={15} /> Cancel
+              <StopCircle size={15} /> Hủy
             </button>
           )}
 
@@ -332,7 +332,7 @@ export const TestRunDetailPage: React.FC = () => {
               fontWeight: 600,
             }}
           >
-            <Trash2 size={15} /> Delete
+            <Trash2 size={15} /> Xóa
           </button>
         </div>
       </div>
@@ -351,23 +351,23 @@ export const TestRunDetailPage: React.FC = () => {
       >
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '16px' }}>
           <div>
-            <div style={{ fontSize: '12px', color: 'var(--text-dim)' }}>Total Tests</div>
+            <div style={{ fontSize: '12px', color: 'var(--text-dim)' }}>Tổng số Test</div>
             <div style={{ fontSize: '22px', fontWeight: 700 }}>{resultsData.total}</div>
           </div>
           <div>
-            <div style={{ fontSize: '12px', color: 'var(--text-dim)' }}>Passed</div>
+            <div style={{ fontSize: '12px', color: 'var(--text-dim)' }}>Đạt (Passed)</div>
             <div style={{ fontSize: '22px', fontWeight: 700, color: '#34d399' }}>{resultsData.passed}</div>
           </div>
           <div>
-            <div style={{ fontSize: '12px', color: 'var(--text-dim)' }}>Failed / Error</div>
+            <div style={{ fontSize: '12px', color: 'var(--text-dim)' }}>Lỗi (Failed / Error)</div>
             <div style={{ fontSize: '22px', fontWeight: 700, color: '#f87171' }}>{resultsData.failed}</div>
           </div>
           <div>
-            <div style={{ fontSize: '12px', color: 'var(--text-dim)' }}>Skipped</div>
+            <div style={{ fontSize: '12px', color: 'var(--text-dim)' }}>Bỏ qua (Skipped)</div>
             <div style={{ fontSize: '22px', fontWeight: 700, color: 'var(--text-muted)' }}>{resultsData.skipped}</div>
           </div>
           <div>
-            <div style={{ fontSize: '12px', color: 'var(--text-dim)' }}>Pass Rate</div>
+            <div style={{ fontSize: '12px', color: 'var(--text-dim)' }}>Tỷ lệ Đạt</div>
             <div style={{ fontSize: '22px', fontWeight: 700 }}>{resultsData.passRate.toFixed(1)}%</div>
           </div>
         </div>
@@ -458,7 +458,7 @@ export const TestRunDetailPage: React.FC = () => {
       >
         <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
           <div>
-            <h3 style={{ fontSize: '16px', fontWeight: 600 }}>Test Case Execution Results</h3>
+            <h3 style={{ fontSize: '16px', fontWeight: 600 }}>Kết quả từng Ca kiểm thử</h3>
             <span style={{ fontSize: '12px', color: 'var(--text-dim)' }}>
               Bấm vào bất kỳ dòng nào để xem Request/Response Diff &amp; AI giải thích chi tiết dễ hiểu.
             </span>
@@ -504,8 +504,8 @@ export const TestRunDetailPage: React.FC = () => {
         {allResults.length === 0 ? (
           <div style={{ padding: '32px', textAlign: 'center', color: 'var(--text-muted)' }}>
             {run.status === 'QUEUED' || run.status === 'RUNNING'
-              ? 'Waiting for worker to execute and report test results...'
-              : 'No test results recorded for this run.'}
+              ? 'Đang chờ Worker thực thi và gửi kết quả về...'
+              : 'Chưa ghi nhận kết quả nào cho lần chạy này.'}
           </div>
         ) : filteredResults.length === 0 ? (
           <div style={{ padding: '28px', textAlign: 'center', color: 'var(--text-muted)' }}>
@@ -517,13 +517,13 @@ export const TestRunDetailPage: React.FC = () => {
               <table>
                 <thead>
                   <tr>
-                    <th>Test Case</th>
-                    <th>Type</th>
-                    <th>Status</th>
-                    <th>HTTP Status</th>
-                    <th>Latency</th>
-                    <th>Error Summary</th>
-                    <th style={{ textAlign: 'right' }}>Inspect &amp; AI</th>
+                    <th>Ca kiểm thử (Test Case)</th>
+                    <th>Loại</th>
+                    <th>Trạng thái</th>
+                    <th>Mã HTTP</th>
+                    <th>Độ trễ</th>
+                    <th>Tóm tắt lỗi</th>
+                    <th style={{ textAlign: 'right' }}>Chi tiết &amp; AI</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -567,7 +567,7 @@ export const TestRunDetailPage: React.FC = () => {
                             gap: '5px',
                           }}
                         >
-                          <Sparkles size={12} /> <Eye size={13} /> Diff &amp; AI
+                          <Sparkles size={12} /> <Eye size={13} /> Xem &amp; AI
                         </button>
                       </td>
                     </tr>
@@ -602,7 +602,7 @@ export const TestRunDetailPage: React.FC = () => {
                 {renderTestTypeBadge(selectedResult.testType || 'UNKNOWN')}
                 {selectedResult.httpStatus && <Badge variant="neutral">HTTP {selectedResult.httpStatus}</Badge>}
                 <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-                  Latency: <strong>{selectedResult.responseTimeMs ?? 0} ms</strong>
+                  Độ trễ: <strong>{selectedResult.responseTimeMs ?? 0} ms</strong>
                 </span>
               </div>
 
@@ -623,7 +623,7 @@ export const TestRunDetailPage: React.FC = () => {
                   }}
                 >
                   {copiedKey === 'curl' ? <Check size={13} color="#34d399" /> : <Terminal size={13} />}
-                  Copy as cURL
+                  Sao chép cURL
                 </button>
               </div>
             </div>
@@ -728,15 +728,15 @@ export const TestRunDetailPage: React.FC = () => {
                   fontSize: '13px',
                 }}
               >
-                <strong>Raw Error:</strong> {selectedResult.errorMessage}
+                <strong>Lỗi gốc:</strong> {selectedResult.errorMessage}
               </div>
             )}
 
             {/* Assertion Breakdown */}
             <div>
-              <h4 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '8px' }}>Assertion Details</h4>
+              <h4 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '8px' }}>Chi tiết chấm điểm (Assertion Details)</h4>
               {!selectedResult.assertionDetails || selectedResult.assertionDetails.length === 0 ? (
-                <p style={{ fontSize: '13px', color: 'var(--text-dim)' }}>No assertion details recorded.</p>
+                <p style={{ fontSize: '13px', color: 'var(--text-dim)' }}>Không có tiêu chí chấm điểm nào được ghi nhận.</p>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   {selectedResult.assertionDetails.map((a, idx) => (
@@ -762,7 +762,7 @@ export const TestRunDetailPage: React.FC = () => {
                           {a.type || 'ASSERTION'} — {a.message || (a.passed ? 'Passed' : 'Failed')}
                         </div>
                         <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                          Expected: <code>{JSON.stringify(a.expected)}</code> | Actual:{' '}
+                          Kỳ vọng: <code>{JSON.stringify(a.expected)}</code> | Thực tế:{' '}
                           <code>{JSON.stringify(a.actual)}</code>
                         </div>
                       </div>
@@ -776,13 +776,13 @@ export const TestRunDetailPage: React.FC = () => {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px' }}>
               <div style={{ minWidth: 0 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                  <h4 style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-muted)' }}>Request Sent</h4>
+                  <h4 style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-muted)' }}>Yêu cầu đã gửi (Request Sent)</h4>
                   <button
                     type="button"
                     onClick={() => handleCopy('req', JSON.stringify(selectedResult.requestSent || {}, null, 2), 'Request JSON')}
                     style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '3px 8px', borderRadius: '5px', backgroundColor: 'rgba(255,255,255,0.06)', color: 'var(--text-muted)', fontSize: '11px' }}
                   >
-                    {copiedKey === 'req' ? <Check size={12} color="#34d399" /> : <Copy size={12} />} Copy
+                    {copiedKey === 'req' ? <Check size={12} color="#34d399" /> : <Copy size={12} />} Sao chép
                   </button>
                 </div>
                 <pre style={{ maxHeight: '280px' }}>
@@ -791,13 +791,13 @@ export const TestRunDetailPage: React.FC = () => {
               </div>
               <div style={{ minWidth: 0 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                  <h4 style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-muted)' }}>Response Received</h4>
+                  <h4 style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-muted)' }}>Phản hồi nhận về (Response Received)</h4>
                   <button
                     type="button"
                     onClick={() => handleCopy('res', JSON.stringify(selectedResult.responseReceived || {}, null, 2), 'Response JSON')}
                     style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '3px 8px', borderRadius: '5px', backgroundColor: 'rgba(255,255,255,0.06)', color: 'var(--text-muted)', fontSize: '11px' }}
                   >
-                    {copiedKey === 'res' ? <Check size={12} color="#34d399" /> : <Copy size={12} />} Copy
+                    {copiedKey === 'res' ? <Check size={12} color="#34d399" /> : <Copy size={12} />} Sao chép
                   </button>
                 </div>
                 <pre style={{ maxHeight: '280px' }}>

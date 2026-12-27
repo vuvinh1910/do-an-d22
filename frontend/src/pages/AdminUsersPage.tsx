@@ -25,7 +25,7 @@ export const AdminUsersPage: React.FC = () => {
       const data = await userAdminApi.listUsers();
       setUsers(data);
     } catch (err: any) {
-      showToast(err?.response?.data?.message || 'Failed to load user accounts', 'error');
+      showToast(err?.response?.data?.message || 'Không tải được danh sách tài khoản', 'error');
     } finally {
       setLoading(false);
     }
@@ -40,9 +40,9 @@ export const AdminUsersPage: React.FC = () => {
     try {
       const updated = await userAdminApi.updateStatus(target.id, newStatus);
       setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
-      showToast(`Updated ${target.email} status to ${newStatus}`, 'success');
+      showToast(`Đã đổi trạng thái ${target.email} thành ${newStatus}`, 'success');
     } catch (err: any) {
-      showToast(err?.response?.data?.message || 'Failed to update status', 'error');
+      showToast(err?.response?.data?.message || 'Không đổi được trạng thái', 'error');
     } finally {
       setUpdatingId(null);
     }
@@ -53,9 +53,9 @@ export const AdminUsersPage: React.FC = () => {
     try {
       const updated = await userAdminApi.updateRole(target.id, newRole);
       setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
-      showToast(`Updated ${target.email} role to ${newRole}`, 'success');
+      showToast(`Đã đổi vai trò ${target.email} thành ${newRole}`, 'success');
     } catch (err: any) {
-      showToast(err?.response?.data?.message || 'Failed to update role', 'error');
+      showToast(err?.response?.data?.message || 'Không đổi được vai trò', 'error');
     } finally {
       setUpdatingId(null);
     }
@@ -100,9 +100,9 @@ export const AdminUsersPage: React.FC = () => {
       <div style={{ maxWidth: '720px', margin: '48px auto', padding: '0 24px' }}>
         <div className="card" style={{ textAlign: 'center', padding: '40px 24px' }}>
           <Shield size={40} color="#f87171" style={{ marginBottom: '12px' }} />
-          <h2 style={{ fontSize: '18px', fontWeight: 600, marginBottom: '8px' }}>Administrator Access Required</h2>
+          <h2 style={{ fontSize: '18px', fontWeight: 600, marginBottom: '8px' }}>Yêu cầu quyền Quản trị viên (ADMIN)</h2>
           <p style={{ color: 'var(--text-muted)', fontSize: '14px' }}>
-            Only system administrators (ADMIN role) can view and manage platform user accounts and statuses.
+            Chỉ Quản trị viên hệ thống (ADMIN) mới có quyền xem và quản lý tài khoản người dùng.
           </p>
         </div>
       </div>
@@ -115,10 +115,10 @@ export const AdminUsersPage: React.FC = () => {
         <div>
           <h1 style={{ fontSize: '24px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '4px' }}>
             <Users size={24} color="var(--primary)" />
-            User & Account Management
+            Quản lý Tài khoản &amp; Phân quyền
           </h1>
           <p style={{ color: 'var(--text-muted)', fontSize: '14px' }}>
-            Manage system roles (ADMIN / USER) and account statuses (ACTIVE / LOCKED / DISABLED).
+            Quản lý vai trò hệ thống (ADMIN / USER) và trạng thái tài khoản (ACTIVE / LOCKED / DISABLED).
           </p>
         </div>
         <button
@@ -136,26 +136,26 @@ export const AdminUsersPage: React.FC = () => {
           }}
         >
           <RefreshCw size={14} />
-          Refresh
+          Làm mới
         </button>
       </div>
 
       {/* Summary Stats */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '12px' }}>
         <div className="card">
-          <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Total Accounts</div>
+          <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Tổng tài khoản</div>
           <div style={{ fontSize: '24px', fontWeight: 700, marginTop: '4px' }}>{counts.total}</div>
         </div>
         <div className="card">
-          <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Active</div>
+          <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Đang hoạt động</div>
           <div style={{ fontSize: '24px', fontWeight: 700, marginTop: '4px', color: '#34d399' }}>{counts.active}</div>
         </div>
         <div className="card">
-          <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Locked / Disabled</div>
+          <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Đã khóa / Vô hiệu</div>
           <div style={{ fontSize: '24px', fontWeight: 700, marginTop: '4px', color: '#fbbf24' }}>{counts.locked + counts.disabled}</div>
         </div>
         <div className="card">
-          <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>System Admins</div>
+          <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Quản trị viên (Admin)</div>
           <div style={{ fontSize: '24px', fontWeight: 700, marginTop: '4px', color: '#818cf8' }}>{counts.admins}</div>
         </div>
       </div>
@@ -166,7 +166,7 @@ export const AdminUsersPage: React.FC = () => {
           <Search size={16} color="var(--text-muted)" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
           <input
             type="text"
-            placeholder="Search by name or email..."
+            placeholder="Tìm theo tên hoặc email..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             style={{ paddingLeft: '36px' }}
@@ -177,7 +177,7 @@ export const AdminUsersPage: React.FC = () => {
           onChange={(e) => setStatusFilter(e.target.value)}
           style={{ width: '180px' }}
         >
-          <option value="ALL">All Statuses</option>
+          <option value="ALL">Tất cả trạng thái</option>
           <option value="ACTIVE">ACTIVE</option>
           <option value="LOCKED">LOCKED</option>
           <option value="DISABLED">DISABLED</option>
@@ -187,16 +187,16 @@ export const AdminUsersPage: React.FC = () => {
       {/* Users Table */}
       <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
         {loading ? (
-          <LoadingSpinner message="Loading user accounts..." />
+          <LoadingSpinner message="Đang tải danh sách tài khoản..." />
         ) : (
           <div className="table-scroll">
             <table style={{ width: '100%', minWidth: '760px', borderCollapse: 'collapse', fontSize: '13px' }}>
               <thead>
                 <tr style={{ backgroundColor: 'var(--bg-secondary)', borderBottom: '1px solid var(--border-color)', textAlign: 'left' }}>
-                  <th style={{ padding: '12px 16px' }}>User</th>
-                  <th style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>System Role</th>
-                  <th style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>Account Status</th>
-                  <th style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>Created At</th>
+                  <th style={{ padding: '12px 16px' }}>Người dùng</th>
+                  <th style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>Vai trò</th>
+                  <th style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>Trạng thái</th>
+                  <th style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>Ngày tạo</th>
                 </tr>
               </thead>
               <tbody>
@@ -216,7 +216,7 @@ export const AdminUsersPage: React.FC = () => {
                         <div style={{ fontWeight: 600 }}>
                           {u.fullName}{' '}
                           {isSelf && (
-                            <span style={{ fontSize: '11px', color: 'var(--primary)', fontWeight: 600 }}>(You)</span>
+                            <span style={{ fontSize: '11px', color: 'var(--primary)', fontWeight: 600 }}>(Bạn)</span>
                           )}
                         </div>
                         <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{u.email}</div>
@@ -269,7 +269,7 @@ export const AdminUsersPage: React.FC = () => {
                 {filteredUsers.length === 0 && (
                   <tr>
                     <td colSpan={4} style={{ padding: '32px', textAlign: 'center', color: 'var(--text-muted)' }}>
-                      No accounts match the current filter.
+                      Không có tài khoản nào khớp bộ lọc.
                     </td>
                   </tr>
                 )}

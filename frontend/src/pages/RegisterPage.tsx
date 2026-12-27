@@ -19,10 +19,10 @@ export const RegisterPage: React.FC = () => {
     setLoading(true);
     try {
       await register(email, password, fullName);
-      showToast('Account created successfully!', 'success');
+      showToast('Tạo tài khoản thành công!', 'success');
       navigate('/projects');
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Registration failed', 'error');
+      showToast(err.response?.data?.message || 'Đăng ký thất bại', 'error');
     } finally {
       setLoading(false);
     }
@@ -65,17 +65,17 @@ export const RegisterPage: React.FC = () => {
             <Layers color="var(--primary)" size={24} />
           </div>
           <h2 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--text-main)', marginBottom: '6px' }}>
-            Create Account
+            Đăng ký tài khoản
           </h2>
           <p style={{ fontSize: '14px', color: 'var(--text-muted)' }}>
-            Start automating REST API tests from OpenAPI specs
+            Bắt đầu tự động hóa kiểm thử REST API từ đặc tả OpenAPI
           </p>
         </div>
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div>
             <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>
-              Full Name
+              Họ và tên
             </label>
             <div style={{ position: 'relative' }}>
               <User size={16} color="var(--text-dim)" style={{ position: 'absolute', left: '12px', top: '12px' }} />
@@ -83,7 +83,7 @@ export const RegisterPage: React.FC = () => {
                 type="text"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                placeholder="Nguyen Van A"
+                placeholder="Nguyễn Văn A"
                 required
                 style={{ paddingLeft: '38px' }}
               />
@@ -92,7 +92,7 @@ export const RegisterPage: React.FC = () => {
 
           <div>
             <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>
-              Email Address
+              Địa chỉ Email
             </label>
             <div style={{ position: 'relative' }}>
               <Mail size={16} color="var(--text-dim)" style={{ position: 'absolute', left: '12px', top: '12px' }} />
@@ -109,7 +109,7 @@ export const RegisterPage: React.FC = () => {
 
           <div>
             <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>
-              Password (min 6 characters)
+              Mật khẩu (tối thiểu 6 ký tự)
             </label>
             <div style={{ position: 'relative' }}>
               <Lock size={16} color="var(--text-dim)" style={{ position: 'absolute', left: '12px', top: '12px' }} />
@@ -142,15 +142,15 @@ export const RegisterPage: React.FC = () => {
               gap: '8px',
             }}
           >
-            <span>{loading ? 'Creating account...' : 'Sign Up'}</span>
+            <span>{loading ? 'Đang tạo tài khoản...' : 'Đăng ký'}</span>
             <ArrowRight size={16} />
           </button>
         </form>
 
         <div style={{ marginTop: '24px', textAlign: 'center', fontSize: '13px', color: 'var(--text-muted)' }}>
-          Already have an account?{' '}
+          Đã có tài khoản?{' '}
           <Link to="/login" style={{ color: 'var(--primary)', fontWeight: 600 }}>
-            Sign In
+            Đăng nhập
           </Link>
         </div>
       </div>

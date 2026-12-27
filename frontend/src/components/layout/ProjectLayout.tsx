@@ -96,22 +96,22 @@ export const ProjectLayout: React.FC = () => {
 
   const navItems = useMemo(
     () => [
-      { label: 'Dashboard', segment: 'dashboard', path: `/projects/${id}/dashboard`, icon: LayoutDashboard },
-      { label: 'API Specs', segment: 'specs', path: `/projects/${id}/specs`, icon: FileJson },
-      { label: 'Environments', segment: 'environments', path: `/projects/${id}/environments`, icon: Server },
-      { label: 'Test Suites', segment: 'suites', path: `/projects/${id}/suites`, icon: FolderKanban },
-      { label: 'Test Cases', segment: 'test-cases', path: `/projects/${id}/test-cases`, icon: FileCode2 },
-      { label: 'Test Runs', segment: 'runs', path: `/projects/${id}/runs`, icon: PlayCircle },
-      { label: 'Reports', segment: 'reports', path: `/projects/${id}/reports`, icon: FileBarChart2 },
-      { label: 'AI Assistant', segment: 'ai-suggestions', path: `/projects/${id}/ai-suggestions`, icon: Sparkles },
+      { label: 'Tổng quan', segment: 'dashboard', path: `/projects/${id}/dashboard`, icon: LayoutDashboard },
+      { label: 'Đặc tả API (Specs)', segment: 'specs', path: `/projects/${id}/specs`, icon: FileJson },
+      { label: 'Môi trường & Biến', segment: 'environments', path: `/projects/${id}/environments`, icon: Server },
+      { label: 'Bộ kiểm thử (Suites)', segment: 'suites', path: `/projects/${id}/suites`, icon: FolderKanban },
+      { label: 'Ca kiểm thử (Cases)', segment: 'test-cases', path: `/projects/${id}/test-cases`, icon: FileCode2 },
+      { label: 'Lịch sử chạy (Runs)', segment: 'runs', path: `/projects/${id}/runs`, icon: PlayCircle },
+      { label: 'Báo cáo & Thống kê', segment: 'reports', path: `/projects/${id}/reports`, icon: FileBarChart2 },
+      { label: 'Trợ lý AI', segment: 'ai-suggestions', path: `/projects/${id}/ai-suggestions`, icon: Sparkles },
     ],
     [id]
   );
 
   const currentSectionLabel = useMemo(() => {
     const matched = navItems.find((item) => location.pathname.includes(`/${item.segment}`));
-    if (location.pathname.match(/\/runs\/[^/]+$/)) return 'Test Run Detail';
-    return matched?.label || 'Workspace';
+    if (location.pathname.match(/\/runs\/[^/]+$/)) return 'Chi tiết lần chạy';
+    return matched?.label || 'Dự án';
   }, [location.pathname, navItems]);
 
   const handleSwitchProject = (newProjectId: string) => {
@@ -143,7 +143,7 @@ export const ProjectLayout: React.FC = () => {
         <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontSize: '11px', textTransform: 'uppercase', color: 'var(--text-dim)', fontWeight: 600, letterSpacing: '0.05em' }}>
-              Project Workspace
+              Dự án hiện tại
             </span>
             <button
               className="mobile-only-btn"
@@ -222,7 +222,7 @@ export const ProjectLayout: React.FC = () => {
             }}
           >
             <Users size={15} />
-            <span>Project Members</span>
+            <span>Thành viên dự án</span>
           </button>
           <button
             onClick={() => setIsRunModalOpen(true)}
@@ -242,7 +242,7 @@ export const ProjectLayout: React.FC = () => {
             }}
           >
             <PlayCircle size={18} />
-            <span>RUN TEST</span>
+            <span>CHẠY KIỂM THỬ</span>
           </button>
         </div>
       </aside>
@@ -276,7 +276,7 @@ export const ProjectLayout: React.FC = () => {
             >
               <Menu size={16} />
             </button>
-            <Link to="/projects" style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Projects</Link>
+            <Link to="/projects" style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Dự án</Link>
             <ChevronRight size={14} style={{ flexShrink: 0 }} />
             <Link
               to={`/projects/${id}/dashboard`}
@@ -307,7 +307,7 @@ export const ProjectLayout: React.FC = () => {
       <Modal
         isOpen={isMembersOpen}
         onClose={() => setIsMembersOpen(false)}
-        title={`Project Members — ${project?.name || ''}`}
+        title={`Thành viên dự án — ${project?.name || ''}`}
         maxWidth="640px"
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -342,7 +342,7 @@ export const ProjectLayout: React.FC = () => {
                 fontWeight: 600,
               }}
             >
-              {addingMember ? 'Adding...' : 'Invite'}
+              {addingMember ? 'Đang thêm...' : 'Mời'}
             </button>
           </form>
 
@@ -350,9 +350,9 @@ export const ProjectLayout: React.FC = () => {
             <table>
               <thead>
                 <tr>
-                  <th>Member</th>
-                  <th>Role</th>
-                  <th style={{ textAlign: 'right' }}>Action</th>
+                  <th>Thành viên</th>
+                  <th>Vai trò</th>
+                  <th style={{ textAlign: 'right' }}>Thao tác</th>
                 </tr>
               </thead>
               <tbody>

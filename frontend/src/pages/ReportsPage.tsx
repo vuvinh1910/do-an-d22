@@ -49,7 +49,7 @@ export const ReportsPage: React.FC = () => {
           setSearchParams({ runId: res.recentRuns[0].id });
         }
       })
-      .catch((err) => showToast(err.response?.data?.message || 'Failed to load project reports', 'error'))
+      .catch((err) => showToast(err.response?.data?.message || 'Không tải được báo cáo dự án', 'error'))
       .finally(() => setLoading(false));
   }, [projectId]);
 
@@ -64,7 +64,7 @@ export const ReportsPage: React.FC = () => {
     reportApi
       .getTestRunReport(selectedRunId)
       .then(setRunReport)
-      .catch((err) => showToast(err.response?.data?.message || 'Failed to load run report', 'error'));
+      .catch((err) => showToast(err.response?.data?.message || 'Không tải được báo cáo lần chạy', 'error'));
   }, [selectedRunId]);
 
   const handleRunAiAnalysis = async () => {
@@ -73,9 +73,9 @@ export const ReportsPage: React.FC = () => {
     try {
       const result = await aiApi.analyzeTestRun(selectedRunId);
       setAiAnalysis(result);
-      showToast('AI failure analysis completed', 'success');
+      showToast('AI đã phân tích xong nguyên nhân lỗi', 'success');
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to run AI analysis', 'error');
+      showToast(err.response?.data?.message || 'Không chạy được AI phân tích', 'error');
     } finally {
       setAnalyzingAi(false);
     }
@@ -97,7 +97,7 @@ export const ReportsPage: React.FC = () => {
     if (!runReport) return;
     const payload = { report: runReport, aiAnalysis: aiAnalysis || undefined, exportedAt: new Date().toISOString() };
     triggerDownload(`test-run-report-${runReport.runId.slice(0, 8)}.json`, JSON.stringify(payload, null, 2), 'application/json');
-    showToast('Exported JSON report', 'success');
+    showToast('Đã xuất báo cáo JSON', 'success');
   };
 
   const handleExportHtml = () => {
@@ -147,10 +147,10 @@ ${aiSection}
 <tbody>${failedRows || '<tr><td colspan="6">Zero failures — all test cases passed!</td></tr>'}</tbody></table>
 </body></html>`;
     triggerDownload(`test-run-report-${runReport.runId.slice(0, 8)}.html`, html, 'text/html');
-    showToast('Exported HTML report', 'success');
+    showToast('Đã xuất báo cáo HTML', 'success');
   };
 
-  if (loading) return <LoadingSpinner message="Generating analytical reports..." />;
+  if (loading) return <LoadingSpinner message="Đang tổng hợp báo cáo thống kê..." />;
   if (!projectReport) return null;
 
   const activeErrorCategories = Object.entries(
@@ -167,9 +167,9 @@ ${aiSection}
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
         <div>
-          <h1 style={{ fontSize: '24px', fontWeight: 700 }}>Analytics & Failure Reports</h1>
+          <h1 style={{ fontSize: '24px', fontWeight: 700 }}>Báo cáo & Thống kê lỗi</h1>
           <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginTop: '4px' }}>
-            Pass/Fail Rate, P95/P99 latency percentiles, failure classification, and buggiest endpoints.
+            Tỷ lệ Đạt/Lỗi, độ trễ P95/P99, phân loại nguyên nhân lỗi và bảng xếp hạng endpoint lỗi nhiều nhất.
           </p>
         </div>
 
@@ -205,7 +205,7 @@ ${aiSection}
                   }}
                 >
                   <Sparkles size={15} />
-                  <span>{analyzingAi ? 'Analyzing...' : 'AI Root-Cause Analysis'}</span>
+                  <span>{analyzingAi ? 'Đang phân tích...' : 'AI Phân tích nguyên nhân lỗi'}</span>
                 </button>
                 {runReport && (
                   <>
@@ -252,40 +252,40 @@ ${aiSection}
       {/* KPI Metrics */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
         <MetricCard
-          title={runReport ? 'Run Pass Rate' : 'Overall Pass Rate'}
+          title={runReport ? 'Tỷ lệ Đạt lần chạy' : 'Tỷ lệ Đạt chung'}
           value={`${(runReport ? runReport.passRate : projectReport.overallPassRate).toFixed(1)}%`}
           icon={TrendingUp}
           iconColor="var(--success)"
-          subtitle={runReport ? `${runReport.passed}/${runReport.total} passed` : `${projectReport.totalPassed} total passed`}
+          subtitle={runReport ? `${runReport.passed}/${runReport.total} đạt` : `${projectReport.totalPassed} ca đạt`}
         />
         <MetricCard
-          title="P95 Latency"
+          title="Độ trễ P95"
           value={`${p95} ms`}
           icon={Gauge}
           iconColor="var(--info)"
-          subtitle="95th percentile response"
+          subtitle="95% request nhanh hơn mức này"
         />
         <MetricCard
-          title="P99 Latency"
+          title="Độ trễ P99"
           value={`${p99} ms`}
           icon={Gauge}
           iconColor="var(--warning)"
-          subtitle="99th percentile response"
+          subtitle="99% request nhanh hơn mức này"
         />
         <MetricCard
-          title="Total Duration"
+          title="Tổng thời lượng"
           value={formatDuration(runReport ? runReport.durationMs : projectReport.averageDurationMs)}
           icon={FileBarChart2}
           iconColor="var(--primary)"
-          subtitle={runReport ? runReport.environmentName : `${projectReport.totalRuns} total runs`}
+          subtitle={runReport ? runReport.environmentName : `${projectReport.totalRuns} lần chạy`}
         />
       </div>
 
       {projectReport.recentRuns.length === 0 ? (
         <EmptyState
           icon={FileBarChart2}
-          title="No execution data for reports"
-          description="Run at least one test suite to generate latency percentiles and endpoint bug statistics."
+          title="Chưa có dữ liệu chạy để lập báo cáo"
+          description="Hãy chạy ít nhất một Test Suite để hệ thống thống kê độ trễ P95/P99 và phân tích lỗi."
         />
       ) : (
         <>
@@ -304,7 +304,7 @@ ${aiSection}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <Sparkles size={18} color="#a5b4fc" />
-                  <h3 style={{ fontSize: '16px', fontWeight: 600 }}>AI Root-Cause Analysis</h3>
+                  <h3 style={{ fontSize: '16px', fontWeight: 600 }}>AI Phân tích nguyên nhân gốc (Root-Cause)</h3>
                   <Badge
                     variant={
                       aiAnalysis.overallSeverity === 'HEALTHY'
@@ -349,10 +349,10 @@ ${aiSection}
                         <code style={{ fontSize: '12px' }}>{f.endpoint}</code>
                       </div>
                       <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-                        <strong>Root Cause:</strong> {f.rootCause}
+                        <strong>Nguyên nhân:</strong> {f.rootCause}
                       </div>
                       <div style={{ fontSize: '13px', color: '#34d399' }}>
-                        <strong>Recommendation:</strong> {f.recommendation}
+                        <strong>Đề xuất sửa:</strong> {f.recommendation}
                       </div>
                     </div>
                   ))}
@@ -374,10 +374,10 @@ ${aiSection}
             >
               <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border-color)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Bug size={18} color="var(--danger)" />
-                <h3 style={{ fontSize: '16px', fontWeight: 600 }}>Endpoint Failure Ranking</h3>
+                <h3 style={{ fontSize: '16px', fontWeight: 600 }}>Xếp hạng Endpoint hay lỗi</h3>
               </div>
               {activeEndpoints.length === 0 ? (
-                <div style={{ padding: '20px', color: 'var(--text-dim)', fontSize: '13px' }}>No endpoint execution metrics yet.</div>
+                <div style={{ padding: '20px', color: 'var(--text-dim)', fontSize: '13px' }}>Chưa có số liệu thực thi endpoint.</div>
               ) : (
                 <>
                   <div className="table-scroll">
@@ -385,8 +385,8 @@ ${aiSection}
                     <thead>
                       <tr>
                         <th>Endpoint</th>
-                        <th>Failed / Total</th>
-                        <th>Failure Rate</th>
+                        <th>Lỗi / Tổng</th>
+                        <th>Tỷ lệ lỗi</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -439,13 +439,13 @@ ${aiSection}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <AlertTriangle size={18} color="var(--warning)" />
-                <h3 style={{ fontSize: '16px', fontWeight: 600 }}>Failure Categorization</h3>
+                <h3 style={{ fontSize: '16px', fontWeight: 600 }}>Phân loại nhóm lỗi</h3>
               </div>
 
               {activeErrorCategories.length === 0 ? (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#34d399', fontSize: '14px' }}>
                   <CheckCircle2 size={18} />
-                  <span>Zero failures detected!</span>
+                  <span>Không phát hiện lỗi nào!</span>
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -481,14 +481,14 @@ ${aiSection}
             >
               <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
                 <h3 style={{ fontSize: '16px', fontWeight: 600 }}>
-                  Failed Test Cases ({runReport.failedTestCases.length})
+                  Danh sách Test Case bị lỗi ({runReport.failedTestCases.length})
                 </h3>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   <Link
                     to={`/projects/${projectId}/runs/${runReport.runId}`}
                     style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '12px', fontWeight: 600 }}
                   >
-                    Mở Run Detail &amp; AI Giải thích từng ca <ExternalLink size={13} />
+                    Mở chi tiết lần chạy &amp; AI Giải thích từng ca <ExternalLink size={13} />
                   </Link>
                   {renderStatusBadge(runReport.status)}
                 </div>
@@ -496,7 +496,7 @@ ${aiSection}
 
               {runReport.failedTestCases.length === 0 ? (
                 <div style={{ padding: '24px', color: '#34d399', fontSize: '14px', textAlign: 'center' }}>
-                  All test cases in this run passed!
+                  Tuyệt vời! Toàn bộ Test Case trong lần chạy này đều đạt.
                 </div>
               ) : (
                 <>
@@ -505,10 +505,10 @@ ${aiSection}
                     <thead>
                       <tr>
                         <th>Test Case</th>
-                        <th>Type</th>
-                        <th>Expected / Actual HTTP</th>
-                        <th>Latency</th>
-                        <th>Failure Reason</th>
+                        <th>Loại</th>
+                        <th>HTTP Kỳ vọng / Thực tế</th>
+                        <th>Độ trễ</th>
+                        <th>Chi tiết lỗi</th>
                       </tr>
                     </thead>
                     <tbody>

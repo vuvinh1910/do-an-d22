@@ -18,10 +18,10 @@ export const LoginPage: React.FC = () => {
     setLoading(true);
     try {
       await login(email, password);
-      showToast('Login successful', 'success');
+      showToast('Đăng nhập thành công', 'success');
       navigate('/projects');
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Invalid email or password', 'error');
+      showToast(err.response?.data?.message || 'Sai email hoặc mật khẩu', 'error');
     } finally {
       setLoading(false);
     }
@@ -64,17 +64,17 @@ export const LoginPage: React.FC = () => {
             <Layers color="var(--primary)" size={24} />
           </div>
           <h2 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--text-main)', marginBottom: '6px' }}>
-            Welcome Back
+            Đăng nhập hệ thống
           </h2>
           <p style={{ fontSize: '14px', color: 'var(--text-muted)' }}>
-            Sign in to access your API testing dashboard
+            Đăng nhập để quản lý dự án và chạy kiểm thử REST API tự động
           </p>
         </div>
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
           <div>
             <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>
-              Email Address
+              Địa chỉ Email
             </label>
             <div style={{ position: 'relative' }}>
               <Mail size={16} color="var(--text-dim)" style={{ position: 'absolute', left: '12px', top: '12px' }} />
@@ -91,7 +91,7 @@ export const LoginPage: React.FC = () => {
 
           <div>
             <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>
-              Password
+              Mật khẩu
             </label>
             <div style={{ position: 'relative' }}>
               <Lock size={16} color="var(--text-dim)" style={{ position: 'absolute', left: '12px', top: '12px' }} />
@@ -123,15 +123,15 @@ export const LoginPage: React.FC = () => {
               gap: '8px',
             }}
           >
-            <span>{loading ? 'Signing in...' : 'Sign In'}</span>
+            <span>{loading ? 'Đang đăng nhập...' : 'Đăng nhập'}</span>
             <ArrowRight size={16} />
           </button>
         </form>
 
         <div style={{ marginTop: '24px', textAlign: 'center', fontSize: '13px', color: 'var(--text-muted)' }}>
-          Don't have an account?{' '}
+          Chưa có tài khoản?{' '}
           <Link to="/register" style={{ color: 'var(--primary)', fontWeight: 600 }}>
-            Create one
+            Đăng ký ngay
           </Link>
         </div>
       </div>

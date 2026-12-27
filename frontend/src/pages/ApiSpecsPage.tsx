@@ -280,7 +280,7 @@ export const ApiSpecsPage: React.FC = () => {
         setOperations([]);
       }
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to load API specs', 'error');
+      showToast(err.response?.data?.message || 'Không tải được danh sách đặc tả API', 'error');
     } finally {
       setLoading(false);
     }
@@ -299,7 +299,7 @@ export const ApiSpecsPage: React.FC = () => {
       const ops = await explorerApi.getOperationsBySpec(specId);
       setOperations(ops);
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to load operations', 'error');
+      showToast(err.response?.data?.message || 'Không tải được danh sách endpoint', 'error');
     }
   };
 
@@ -313,18 +313,18 @@ export const ApiSpecsPage: React.FC = () => {
 
   const handleImportUrl = async () => {
     if (!projectId || !specUrl.trim()) {
-      showToast('Enter an HTTP/HTTPS OpenAPI URL first', 'error');
+      showToast('Vui lòng nhập đường dẫn HTTP/HTTPS OpenAPI trước', 'error');
       return;
     }
     setImportingUrl(true);
     try {
       const res = await explorerApi.importSpecFromUrl(projectId, specUrl.trim());
-      showToast(`Imported "${res.spec.title}" from URL (${res.operations.length} operations)!`, 'success');
+      showToast(`Đã nạp "${res.spec.title}" từ URL (${res.operations.length} endpoint)!`, 'success');
       setIsImportOpen(false);
       setSpecUrl('');
       await loadSpecsAndSuites(res.spec.id);
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to fetch/parse OpenAPI from URL', 'error');
+      showToast(err.response?.data?.message || 'Không tải hoặc đọc được đặc tả OpenAPI từ URL', 'error');
     } finally {
       setImportingUrl(false);
     }
@@ -336,12 +336,12 @@ export const ApiSpecsPage: React.FC = () => {
     setImporting(true);
     try {
       const res = await explorerApi.importSpec(projectId, filename.trim(), rawContent);
-      showToast(`Imported "${res.spec.title}" with ${res.operations.length} operations!`, 'success');
+      showToast(`Đã nạp "${res.spec.title}" gồm ${res.operations.length} endpoint!`, 'success');
       setIsImportOpen(false);
       setRawContent('');
       await loadSpecsAndSuites(res.spec.id);
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to parse OpenAPI specification', 'error');
+      showToast(err.response?.data?.message || 'Không đọc được đặc tả OpenAPI', 'error');
     } finally {
       setImporting(false);
     }
@@ -371,8 +371,8 @@ export const ApiSpecsPage: React.FC = () => {
           : await explorerApi.generateTestsForOperation(generateTarget.id, payload);
 
       const skippedNote =
-        res.skippedOperations.length > 0 ? ` (${res.skippedOperations.length} skipped)` : '';
-      showToast(`Generated ${res.generatedCount} test cases${skippedNote}!`, 'success');
+        res.skippedOperations.length > 0 ? ` (bỏ qua ${res.skippedOperations.length})` : '';
+      showToast(`Đã tự động sinh ${res.generatedCount} Test Case${skippedNote}!`, 'success');
       setGenerateTarget(null);
       if (res.suiteId) {
         navigate(`/projects/${projectId}/suites`);
@@ -380,7 +380,7 @@ export const ApiSpecsPage: React.FC = () => {
         navigate(`/projects/${projectId}/test-cases`);
       }
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to generate test cases', 'error');
+      showToast(err.response?.data?.message || 'Không thể sinh Test Case', 'error');
     } finally {
       setGenerating(false);
     }
@@ -391,19 +391,19 @@ export const ApiSpecsPage: React.FC = () => {
     setDeletingSpec(true);
     try {
       await explorerApi.deleteSpec(specToDelete.id);
-      showToast(`Deleted "${specToDelete.title}" and its associated operations & test cases`, 'success');
+      showToast(`Đã xóa "${specToDelete.title}" cùng các endpoint và Test Case liên quan`, 'success');
       const deletedId = specToDelete.id;
       setSpecToDelete(null);
       const fallbackId = selectedSpecId === deletedId ? '' : selectedSpecId;
       await loadSpecsAndSuites(fallbackId);
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to delete OpenAPI spec', 'error');
+      showToast(err.response?.data?.message || 'Không xóa được đặc tả OpenAPI', 'error');
     } finally {
       setDeletingSpec(false);
     }
   };
 
-  if (loading) return <LoadingSpinner message="Loading OpenAPI specifications..." />;
+  if (loading) return <LoadingSpinner message="Đang tải danh sách đặc tả OpenAPI..." />;
 
   const selectedSpec = specs.find((s) => s.id === selectedSpecId) || null;
 
@@ -411,9 +411,9 @@ export const ApiSpecsPage: React.FC = () => {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
         <div>
-          <h1 style={{ fontSize: '24px', fontWeight: 700 }}>OpenAPI Specs & Test Generator</h1>
+          <h1 style={{ fontSize: '24px', fontWeight: 700 }}>Đặc tả OpenAPI & Tự động sinh Test</h1>
           <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginTop: '4px' }}>
-            Import OpenAPI 3.0 / 3.1 specifications (JSON/YAML) and auto-generate test cases
+            Nạp tài liệu OpenAPI 3.0 / 3.1 (JSON/YAML hoặc URL) để bóc tách endpoint và tự động sinh Test Case
           </p>
         </div>
 
@@ -431,16 +431,16 @@ export const ApiSpecsPage: React.FC = () => {
             fontWeight: 600,
           }}
         >
-          <Upload size={16} /> Import OpenAPI Spec
+          <Upload size={16} /> Nạp OpenAPI Spec
         </button>
       </div>
 
       {specs.length === 0 ? (
         <EmptyState
           icon={FileJson}
-          title="No OpenAPI Specifications Yet"
-          description="Upload a Swagger/OpenAPI JSON or YAML file (or load our built-in Sample API spec) to automatically extract endpoints and generate test cases."
-          actionText="Import Sample API Spec"
+          title="Chưa có đặc tả OpenAPI nào"
+          description="Tải lên tệp Swagger/OpenAPI JSON/YAML (hoặc nạp nhanh Sample API có sẵn) để hệ thống tự bóc tách endpoint và sinh Test Case."
+          actionText="Nạp Sample API Spec"
           onAction={() => {
             setFilename('sample-api.yaml');
             setRawContent(SAMPLE_API_OPENAPI_YAML);
@@ -452,7 +452,7 @@ export const ApiSpecsPage: React.FC = () => {
           {/* Specs list */}
           <div className="card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
             <h3 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              Imported Specs ({specs.length})
+              Đặc tả đã nạp ({specs.length})
             </h3>
             {specs.map((spec) => {
               const active = spec.id === selectedSpecId;
@@ -523,7 +523,7 @@ export const ApiSpecsPage: React.FC = () => {
                 <div>
                   <h2 style={{ fontSize: '18px', fontWeight: 700 }}>{selectedSpec.title}</h2>
                   <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                    {operations.length} parsed operations ready for automated test generation
+                    {operations.length} endpoint đã bóc tách, sẵn sàng sinh Test Case tự động
                   </p>
                 </div>
                 <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
@@ -541,7 +541,7 @@ export const ApiSpecsPage: React.FC = () => {
                       fontWeight: 600,
                     }}
                   >
-                    <Sparkles size={15} /> Generate All Tests
+                    <Sparkles size={15} /> Sinh tất cả Test Case
                   </button>
                   <button
                     onClick={() => setSpecToDelete(selectedSpec)}
@@ -558,7 +558,7 @@ export const ApiSpecsPage: React.FC = () => {
                       fontWeight: 600,
                     }}
                   >
-                    <Trash2 size={15} /> Delete Spec
+                    <Trash2 size={15} /> Xóa Spec
                   </button>
                 </div>
               </div>
@@ -604,7 +604,7 @@ export const ApiSpecsPage: React.FC = () => {
                       }}
                       style={{ width: '135px', fontSize: '13px', paddingTop: '6px', paddingBottom: '6px' }}
                     >
-                      <option value="ALL">All Methods</option>
+                      <option value="ALL">Tất cả Method</option>
                       <option value="GET">GET</option>
                       <option value="POST">POST</option>
                       <option value="PUT">PUT</option>
@@ -624,9 +624,9 @@ export const ApiSpecsPage: React.FC = () => {
                           <thead>
                             <tr>
                               <th>Method</th>
-                              <th>Path</th>
-                              <th>Summary</th>
-                              <th style={{ textAlign: 'right' }}>Actions</th>
+                              <th>Đường dẫn (Path)</th>
+                              <th>Mô tả (Summary)</th>
+                              <th style={{ textAlign: 'right' }}>Thao tác</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -669,7 +669,7 @@ export const ApiSpecsPage: React.FC = () => {
                                         gap: '4px',
                                       }}
                                     >
-                                      <Bot size={13} /> AI Suggest
+                                      <Bot size={13} /> Gợi ý AI
                                     </button>
                                     <button
                                       onClick={() => openGenerateModal('operation', op.id, `${op.method} ${op.path}`)}
@@ -685,7 +685,7 @@ export const ApiSpecsPage: React.FC = () => {
                                         gap: '4px',
                                       }}
                                     >
-                                      <Sparkles size={13} /> Generate
+                                      <Sparkles size={13} /> Sinh Test
                                     </button>
                                   </div>
                                 </td>
@@ -711,7 +711,7 @@ export const ApiSpecsPage: React.FC = () => {
       )}
 
       {/* Import Spec Modal */}
-      <Modal isOpen={isImportOpen} onClose={() => setIsImportOpen(false)} title="Import OpenAPI Specification" maxWidth="780px">
+      <Modal isOpen={isImportOpen} onClose={() => setIsImportOpen(false)} title="Nạp đặc tả OpenAPI" maxWidth="780px">
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           {/* Direct URL Import bar */}
           <div
@@ -727,14 +727,14 @@ export const ApiSpecsPage: React.FC = () => {
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
               <span style={{ fontSize: '12px', fontWeight: 600, color: '#93c5fd', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                <Globe size={14} /> Import directly from OpenAPI / Swagger URL
+                <Globe size={14} /> Nạp trực tiếp từ đường dẫn OpenAPI / Swagger URL
               </span>
               <button
                 type="button"
                 onClick={() => setSpecUrl('http://sample-api:8088/v3/api-docs')}
                 style={{ fontSize: '11px', padding: '3px 8px', borderRadius: '6px', backgroundColor: 'rgba(255,255,255,0.08)', color: 'var(--text-main)' }}
               >
-                Use Sample API URL
+                Dùng URL Sample API
               </button>
             </div>
             <div style={{ display: 'flex', gap: '8px' }}>
@@ -742,7 +742,7 @@ export const ApiSpecsPage: React.FC = () => {
                 type="url"
                 value={specUrl}
                 onChange={(e) => setSpecUrl(e.target.value)}
-                placeholder="http://sample-api:8088/v3/api-docs or https://petstore3.swagger.io/api/v3/openapi.json"
+                placeholder="http://sample-api:8088/v3/api-docs hoặc https://petstore3.swagger.io/api/v3/openapi.json"
                 style={{ flex: 1 }}
               />
               <button
@@ -760,7 +760,7 @@ export const ApiSpecsPage: React.FC = () => {
                   opacity: importingUrl || !specUrl.trim() ? 0.6 : 1,
                 }}
               >
-                {importingUrl ? 'Fetching...' : 'Fetch URL'}
+                {importingUrl ? 'Đang tải...' : 'Tải từ URL'}
               </button>
             </div>
           </div>
@@ -779,7 +779,7 @@ export const ApiSpecsPage: React.FC = () => {
                 cursor: 'pointer',
               }}
             >
-              <Upload size={14} /> Choose .yaml / .yml / .json file
+              <Upload size={14} /> Chọn tệp .yaml / .yml / .json
               <input type="file" accept=".json,.yaml,.yml" onChange={handleFileSelected} style={{ display: 'none' }} />
             </label>
 
@@ -801,13 +801,13 @@ export const ApiSpecsPage: React.FC = () => {
                 gap: '6px',
               }}
             >
-              <Layers size={14} /> Load Sample API Spec (Port 8088)
+              <Layers size={14} /> Nạp nhanh Sample API mẫu (Cổng 8088)
             </button>
           </div>
 
           <div>
             <label style={{ display: 'block', fontSize: '13px', marginBottom: '6px', color: 'var(--text-muted)' }}>
-              Filename (must end with .json, .yaml, or .yml)
+              Tên tệp (đuôi .json, .yaml hoặc .yml)
             </label>
             <input
               type="text"
@@ -821,14 +821,14 @@ export const ApiSpecsPage: React.FC = () => {
 
           <div>
             <label style={{ display: 'block', fontSize: '13px', marginBottom: '6px', color: 'var(--text-muted)' }}>
-              OpenAPI 3.0 / 3.1 Specification Content
+              Nội dung đặc tả OpenAPI 3.0 / 3.1
             </label>
             <textarea
               required
               rows={14}
               value={rawContent}
               onChange={(e) => setRawContent(e.target.value)}
-              placeholder="Paste OpenAPI JSON or YAML here..."
+              placeholder="Dán nội dung OpenAPI JSON hoặc YAML vào đây..."
               style={{ width: '100%', fontFamily: 'monospace', fontSize: '12px' }}
             />
           </div>
@@ -839,7 +839,7 @@ export const ApiSpecsPage: React.FC = () => {
               onClick={() => setIsImportOpen(false)}
               style={{ padding: '8px 16px', backgroundColor: 'rgba(255,255,255,0.06)', color: 'var(--text-main)', borderRadius: 'var(--radius)' }}
             >
-              Cancel
+              Hủy
             </button>
             <button
               type="submit"
@@ -853,7 +853,7 @@ export const ApiSpecsPage: React.FC = () => {
                 opacity: importing ? 0.6 : 1,
               }}
             >
-              {importing ? 'Parsing & Importing...' : 'Import Specification'}
+              {importing ? 'Đang phân tích & nạp...' : 'Nạp đặc tả'}
             </button>
           </div>
         </form>
@@ -864,12 +864,12 @@ export const ApiSpecsPage: React.FC = () => {
       <Modal
         isOpen={!!generateTarget}
         onClose={() => setGenerateTarget(null)}
-        title={generateTarget ? `Auto-Generate Test Cases: ${generateTarget.label}` : 'Generate Test Cases'}
+        title={generateTarget ? `Tự động sinh Test Case: ${generateTarget.label}` : 'Sinh Test Case'}
         maxWidth="540px"
       >
         <form onSubmit={handleGenerate} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-            Automatically generates <strong>VALID, BOUNDARY, NEGATIVE, MISSING_REQUIRED, TYPE_ERROR, and AUTH</strong> test cases with Draft-7 JSON Schema & Status assertions.
+            Hệ thống tự động sinh đủ 6 nhóm: <strong>VALID, BOUNDARY, NEGATIVE, MISSING_REQUIRED, TYPE_ERROR và AUTH</strong> kèm kiểm tra mã HTTP &amp; JSON Schema.
           </p>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -880,7 +880,7 @@ export const ApiSpecsPage: React.FC = () => {
                 onChange={() => setSuiteMode('new')}
                 style={{ width: 'auto' }}
               />
-              <FolderPlus size={15} /> Create a new Test Suite automatically
+              <FolderPlus size={15} /> Tự động tạo một Test Suite mới
             </label>
             {suiteMode === 'new' && (
               <input
@@ -888,7 +888,7 @@ export const ApiSpecsPage: React.FC = () => {
                 required
                 value={newSuiteName}
                 onChange={(e) => setNewSuiteName(e.target.value)}
-                placeholder="Suite name"
+                placeholder="Tên Test Suite"
                 style={{ width: '100%' }}
               />
             )}
@@ -902,7 +902,7 @@ export const ApiSpecsPage: React.FC = () => {
                     onChange={() => setSuiteMode('existing')}
                     style={{ width: 'auto' }}
                   />
-                  <CheckCircle2 size={15} /> Add into an existing Test Suite
+                  <CheckCircle2 size={15} /> Thêm vào một Test Suite đã có
                 </label>
                 {suiteMode === 'existing' && (
                   <select
@@ -927,7 +927,7 @@ export const ApiSpecsPage: React.FC = () => {
                 onChange={() => setSuiteMode('none')}
                 style={{ width: 'auto' }}
               />
-              Generate into Project Test Cases only (unassigned)
+              Chỉ lưu vào kho Test Cases của dự án (chưa gắn Suite)
             </label>
           </div>
 
@@ -937,7 +937,7 @@ export const ApiSpecsPage: React.FC = () => {
               onClick={() => setGenerateTarget(null)}
               style={{ padding: '8px 16px', backgroundColor: 'rgba(255,255,255,0.06)', color: 'var(--text-main)', borderRadius: 'var(--radius)' }}
             >
-              Cancel
+              Hủy
             </button>
             <button
               type="submit"
@@ -951,7 +951,7 @@ export const ApiSpecsPage: React.FC = () => {
                 opacity: generating ? 0.6 : 1,
               }}
             >
-              {generating ? 'Generating...' : 'Generate Test Cases'}
+              {generating ? 'Đang sinh Test Case...' : 'Sinh Test Case'}
             </button>
           </div>
         </form>
@@ -961,21 +961,21 @@ export const ApiSpecsPage: React.FC = () => {
       <Modal
         isOpen={!!inspectOp}
         onClose={() => setInspectOp(null)}
-        title={inspectOp ? `${inspectOp.method} ${inspectOp.path}` : 'Operation Details'}
+        title={inspectOp ? `${inspectOp.method} ${inspectOp.path}` : 'Chi tiết Endpoint'}
         maxWidth="800px"
       >
         {inspectOp && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <div>
-              <h4 style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '6px' }}>Parameters</h4>
+              <h4 style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '6px' }}>Tham số (Parameters)</h4>
               <pre style={{ maxHeight: '180px' }}>{JSON.stringify(inspectOp.parameters || [], null, 2)}</pre>
             </div>
             <div>
-              <h4 style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '6px' }}>Request Schema</h4>
+              <h4 style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '6px' }}>Cấu trúc đầu vào (Request Schema)</h4>
               <pre style={{ maxHeight: '220px' }}>{JSON.stringify(inspectOp.requestSchema || null, null, 2)}</pre>
             </div>
             <div>
-              <h4 style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '6px' }}>Responses Schema</h4>
+              <h4 style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '6px' }}>Cấu trúc phản hồi (Responses Schema)</h4>
               <pre style={{ maxHeight: '220px' }}>{JSON.stringify(inspectOp.responsesSchema || {}, null, 2)}</pre>
             </div>
           </div>
@@ -986,13 +986,13 @@ export const ApiSpecsPage: React.FC = () => {
       <Modal
         isOpen={!!specToDelete}
         onClose={() => !deletingSpec && setSpecToDelete(null)}
-        title="Delete OpenAPI Specification"
+        title="Xóa đặc tả OpenAPI"
         maxWidth="480px"
       >
         {specToDelete && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <p style={{ fontSize: '14px', lineHeight: 1.5 }}>
-              Are you sure you want to delete <strong>{specToDelete.title}</strong> ({specToDelete.operationCount} endpoints)?
+              Bạn có chắc chắn muốn xóa <strong>{specToDelete.title}</strong> ({specToDelete.operationCount} endpoint)?
             </p>
             <div
               style={{
@@ -1005,7 +1005,7 @@ export const ApiSpecsPage: React.FC = () => {
                 lineHeight: 1.5,
               }}
             >
-              This will permanently remove all parsed endpoints, auto-generated test cases, suite memberships, and AI suggestions linked to this spec. Past Test Run execution history will be preserved.
+              Thao tác này sẽ xóa toàn bộ endpoint, các Test Case tự sinh và đề xuất AI gắn với đặc tả này. Lịch sử các lần chạy Test Run trước đó vẫn được giữ lại.
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
               <button
@@ -1019,7 +1019,7 @@ export const ApiSpecsPage: React.FC = () => {
                   borderRadius: 'var(--radius)',
                 }}
               >
-                Cancel
+                Hủy
               </button>
               <button
                 type="button"
@@ -1034,7 +1034,7 @@ export const ApiSpecsPage: React.FC = () => {
                   opacity: deletingSpec ? 0.6 : 1,
                 }}
               >
-                {deletingSpec ? 'Deleting...' : 'Delete Spec'}
+                {deletingSpec ? 'Đang xóa...' : 'Xóa Spec'}
               </button>
             </div>
           </div>

@@ -35,7 +35,7 @@ export const TestRunsPage: React.FC = () => {
       setRuns(data);
     } catch (err: any) {
       if (!silent) {
-        showToast(err.response?.data?.message || 'Failed to load test runs', 'error');
+        showToast(err.response?.data?.message || 'Không tải được lịch sử chạy kiểm thử', 'error');
       }
     } finally {
       if (!silent) setLoading(false);
@@ -67,20 +67,20 @@ export const TestRunsPage: React.FC = () => {
   const handleRerun = async (runId: string) => {
     try {
       const newRun = await testrunApi.rerunTestRun(runId);
-      showToast('Test run re-triggered!', 'success');
+      showToast('Đã kích hoạt chạy lại kiểm thử!', 'success');
       navigate(`/projects/${projectId}/runs/${newRun.id}`);
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to rerun test', 'error');
+      showToast(err.response?.data?.message || 'Không thể chạy lại kiểm thử', 'error');
     }
   };
 
   const handleCancel = async (runId: string) => {
     try {
       await testrunApi.cancelTestRun(runId);
-      showToast('Test run cancelled', 'info');
+      showToast('Đã hủy lần chạy kiểm thử', 'info');
       await loadRuns(true);
     } catch (err: any) {
-      showToast(err.response?.data?.message || 'Failed to cancel run', 'error');
+      showToast(err.response?.data?.message || 'Không thể hủy lần chạy', 'error');
     }
   };
 
@@ -131,15 +131,15 @@ export const TestRunsPage: React.FC = () => {
     return filteredRuns.slice(start, start + pageSize);
   }, [filteredRuns, page, pageSize]);
 
-  if (loading) return <LoadingSpinner message="Loading execution history..." />;
+  if (loading) return <LoadingSpinner message="Đang tải lịch sử chạy kiểm thử..." />;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <h1 style={{ fontSize: '24px', fontWeight: 700 }}>Test Runs History</h1>
-            {hasActiveRun && <Badge variant="info">Live Auto-Refresh</Badge>}
+            <h1 style={{ fontSize: '24px', fontWeight: 700 }}>Lịch sử chạy kiểm thử (Test Runs)</h1>
+            {hasActiveRun && <Badge variant="info">Đang tự cập nhật</Badge>}
           </div>
           <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginTop: '4px' }}>
             Theo dõi lịch sử chạy kiểm thử, tự động cập nhật tiến độ khi đang chạy, tìm kiếm và phân trang.
@@ -160,7 +160,7 @@ export const TestRunsPage: React.FC = () => {
               fontSize: '13px',
             }}
           >
-            <RefreshCw size={15} /> Refresh
+            <RefreshCw size={15} /> Làm mới
           </button>
           <button
             onClick={() => setIsRunModalOpen(true)}
@@ -176,7 +176,7 @@ export const TestRunsPage: React.FC = () => {
               fontWeight: 600,
             }}
           >
-            <PlayCircle size={16} /> New Test Run
+            <PlayCircle size={16} /> Chạy kiểm thử mới
           </button>
         </div>
       </div>
@@ -254,7 +254,7 @@ export const TestRunsPage: React.FC = () => {
               gap: '5px',
             }}
           >
-            <Trash2 size={13} /> {deleting ? 'Deleting...' : `Delete ${selectedRunIds.length} Selected`}
+            <Trash2 size={13} /> {deleting ? 'Đang xóa...' : `Xóa ${selectedRunIds.length} mục đã chọn`}
           </button>
         </div>
       )}
@@ -262,9 +262,9 @@ export const TestRunsPage: React.FC = () => {
       {filteredRuns.length === 0 ? (
         <EmptyState
           icon={PlayCircle}
-          title="No test runs match filter"
-          description="Trigger a test run against an environment to view execution status and results."
-          actionText="Run Test Suite"
+          title="Không có lần chạy nào khớp bộ lọc"
+          description="Hãy khởi chạy một bộ kiểm thử (Test Suite) trên môi trường đích để xem tiến độ và kết quả."
+          actionText="Chạy Test Suite"
           onAction={() => setIsRunModalOpen(true)}
         />
       ) : (
@@ -302,14 +302,14 @@ export const TestRunsPage: React.FC = () => {
                       )}
                     </button>
                   </th>
-                  <th>Suite</th>
-                  <th>Environment</th>
-                  <th>Status</th>
-                  <th>Progress</th>
-                  <th>Pass Rate</th>
-                  <th>Duration</th>
-                  <th>Created At</th>
-                  <th style={{ textAlign: 'right' }}>Actions</th>
+                  <th>Bộ kiểm thử (Suite)</th>
+                  <th>Môi trường</th>
+                  <th>Trạng thái</th>
+                  <th>Tiến độ</th>
+                  <th>Tỷ lệ đạt</th>
+                  <th>Thời lượng</th>
+                  <th>Thời gian chạy</th>
+                  <th style={{ textAlign: 'right' }}>Thao tác</th>
                 </tr>
               </thead>
               <tbody>
@@ -341,7 +341,7 @@ export const TestRunsPage: React.FC = () => {
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                         <ProgressBar passed={run.passedTests} failed={run.failedTests} total={run.totalTests} height={6} />
                         <span style={{ fontSize: '11px', color: 'var(--text-dim)' }}>
-                          {run.passedTests} pass / {run.failedTests} fail / {run.totalTests} total
+                          {run.passedTests} đạt / {run.failedTests} lỗi / {run.totalTests} tổng
                         </span>
                       </div>
                     </td>
@@ -352,25 +352,25 @@ export const TestRunsPage: React.FC = () => {
                       <div style={{ display: 'inline-flex', gap: '5px' }}>
                         <button
                           onClick={() => navigate(`/projects/${projectId}/runs/${run.id}`)}
-                          title="View Details"
+                          title="Xem chi tiết"
                           style={{ padding: '5px 8px', backgroundColor: 'rgba(255,255,255,0.06)', color: 'var(--text-main)', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px' }}
                         >
-                          <Eye size={14} /> Details
+                          <Eye size={14} /> Chi tiết
                         </button>
                         <button
                           onClick={() => handleRerun(run.id)}
-                          title="Re-run"
+                          title="Chạy lại"
                           style={{ padding: '5px 8px', backgroundColor: 'var(--primary-light)', color: '#60a5fa', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px' }}
                         >
-                          <RotateCcw size={13} /> Rerun
+                          <RotateCcw size={13} /> Chạy lại
                         </button>
                         {(run.status === 'QUEUED' || run.status === 'RUNNING') && (
                           <button
                             onClick={() => handleCancel(run.id)}
-                            title="Cancel"
+                            title="Dừng chạy"
                             style={{ padding: '5px 8px', backgroundColor: 'rgba(239,68,68,0.1)', color: '#f87171', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px' }}
                           >
-                            <StopCircle size={13} /> Cancel
+                            <StopCircle size={13} /> Hủy
                           </button>
                         )}
                         <button
